@@ -1,0 +1,12 @@
+# API 키 및 환경변수 (절대 올리면 안 됨)
+.env
+
+# 파이썬 가상환경 및 캐시
+venv/
+__pycache__/
+*.pyc
+
+# React/Node 패키지 및 빌드 파일
+node_modules/
+frontend/node_modules/
+frontend/dist/

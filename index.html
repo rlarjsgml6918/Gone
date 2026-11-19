@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geoni's AI 주식 분석기</title>
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container mt-5 mb-5">
+        <h2 class="text-center mb-4 fw-bold">🚀 Geoni's AI 트렌드 & 수혜주 분석기</h2>
+
+        <!-- 검색 영역 -->
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="input-group mb-4 shadow-sm">
+                    <input type="text" id="keywordInput" class="form-control form-control-lg" placeholder="키워드를 입력하세요 (예: 자율주행, K뷰티, AI 안경)">
+                    <button class="btn btn-primary px-4" type="button" id="searchBtn">분석 시작</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 로딩 애니메이션 (숨김 상태) -->
+        <div id="loading" class="text-center d-none my-5">
+            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+            <h5 class="mt-3 text-secondary">AI가 뉴스를 읽고 다양한 수혜주를 분석하는 중입니다...</h5>
+        </div>
+
+        <!-- 결과 출력 영역 (숨김 상태) -->
+        <div id="resultArea" class="d-none">
+            <!-- 1. 트렌드 요약 카드 -->
+            <div class="card mb-4 shadow-sm border-0">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">📊 시장 트렌드 요약</h5>
+                </div>
+                <div class="card-body">
+                    <p id="trendSummary" class="card-text" style="line-height: 1.8;"></p>
+                </div>
+            </div>
+
+            <!-- 2. 추천 종목 카드 목록 -->
+            <h4 class="mb-3 fw-bold">💡 관련 수혜 예상 종목</h4>
+            <div class="row" id="stockList">
+                <!-- 자바스크립트가 여기에 상위 6개 종목 카드를 꽂아 넣습니다 -->
+            </div>
+
+            <!-- 3. 더보기 영역 -->
+            <div id="moreContainer" class="text-center mt-4 d-none">
+                <button id="moreBtn" class="btn btn-outline-primary px-4 py-2 fw-bold">후순위 종목 더 보기 (0개)</button>
+                <div id="hiddenStockList" class="row mt-3 d-none">
+                    <!-- 나머지 숨겨진 종목들이 여기에 들어갑니다 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 기능 구현 스크립트 -->
+    <script>
+        document.getElementById('searchBtn').addEventListener('click', async () => {
+            const keyword = document.getElementById('keywordInput').value;
+            if(!keyword) return alert('키워드를 입력해주세요!');
+
+            // 1. 화면 초기화 및 로딩 시작
+            document.getElementById('loading').classList.remove('d-none');
+            document.getElementById('resultArea').classList.add('d-none');
+            document.getElementById('stockList').innerHTML = '';
+            document.getElementById('hiddenStockList').innerHTML = '';
+            document.getElementById('moreContainer').classList.add('d-none');
+            document.getElementById('hiddenStockList').classList.add('d-none');
+
+            let responseText = "";
+            try {
+                // 2. 파이썬 서버(FastAPI)에 데이터 요청
+                const response = await fetch(`http://127.0.0.1:8000/api/analyze?keyword=${keyword}`);
+                responseText = await response.text();
+
+                let data;
+                try {
+                    data = JSON.parse(responseText);
+                } catch (e) {
+                    throw new Error(`서버 응답이 올바른 JSON이 아닙니다: ${responseText.substring(0, 100)}...`);
+                }
+
+                if(data.error) {
+                    alert("서버 오류: " + data.error);
+                    return;
+                }
+
+                // 3. 서버가 준 JSON 텍스트를 자바스크립트가 읽을 수 있게 변환
+                let raw = data.ai_analysis;
+                if (typeof raw === 'string') {
+                  raw = raw.replace(/```json\n?/g, '').replace(/```/g, '').trim();
+                }
+
+                let aiData;
+                try {
+                    aiData = JSON.parse(raw);
+                } catch (jsonErr) {
+                    throw new Error(`AI 분석 결과 파싱 실패 (JSON 형식 오류): ${jsonErr.message}\n원문: ${raw.substring(0, 150)}...`);
+                }
+
+                // 4. 트렌드 요약 텍스트 끼워넣기
+                document.getElementById('trendSummary').innerText = aiData.trend_summary || "요약 정보가 없습니다.";
+
+                const stocks = aiData.potential_stocks || [];
+                const topStocks = stocks.slice(0, 6);
+                const hiddenStocks = stocks.slice(6);
+
+                // 5. Tier별 뱃지 색상 함수
+                function getBadgeClass(tier) {
+                    if (!tier) return 'bg-secondary';
+                    if (tier.includes('대장')) return 'bg-danger';
+                    if (tier.includes('부품') || tier.includes('중견')) return 'bg-warning text-dark';
+                    return 'bg-info text-dark';
+                }
+
+                // 6. 상위 6개 종목 카드 생성 (3열 2줄)
+                topStocks.forEach(stock => {
+                    const col = document.createElement('div');
+                    col.className = 'col-md-4 mb-3';
+                    const badgeClass = getBadgeClass(stock.tier);
+                    col.innerHTML = `
+                        <div class="card h-100 shadow-sm border-primary">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h5 class="card-title text-primary fw-bold mb-0">${stock.company_name}</h5>
+                                    <span class="badge ${badgeClass}">${stock.tier || '수혜주'}</span>
+                                </div>
+                                <p class="card-text text-secondary mt-2" style="font-size: 0.95rem;">${stock.reason}</p>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('stockList').appendChild(col);
+                });
+
+                // 7. 나머지 후순위 종목 카드 생성 및 더보기 버튼 설정
+                if (hiddenStocks.length > 0) {
+                    hiddenStocks.forEach(stock => {
+                        const col = document.createElement('div');
+                        col.className = 'col-md-4 mb-3';
+                        const badgeClass = getBadgeClass(stock.tier);
+                        col.innerHTML = `
+                            <div class="card h-100 shadow-sm border-secondary">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="card-title text-dark fw-bold mb-0">${stock.company_name}</h5>
+                                        <span class="badge ${badgeClass}">${stock.tier || '수혜주'}</span>
+                                    </div>
+                                    <p class="card-text text-secondary mt-2" style="font-size: 0.95rem;">${stock.reason}</p>
+                                </div>
+                            </div>
+                        `;
+                        document.getElementById('hiddenStockList').appendChild(col);
+                    });
+
+                    const moreBtn = document.getElementById('moreBtn');
+                    moreBtn.innerText = `후순위 종목 더 보기 (${hiddenStocks.length}개 더 보기)`;
+                    document.getElementById('moreContainer').classList.remove('d-none');
+                }
+
+                // 8. 로딩 숨기고 완성된 결과 화면 보여주기
+                document.getElementById('resultArea').classList.remove('d-none');
+
+            } catch (error) {
+                console.error("Detail Error:", error);
+                alert(`[에러 발생]\n${error.message}`);
+            } finally {
+                document.getElementById('loading').classList.add('d-none');
+            }
+        });
+
+        // 더보기 버튼 토글 이벤트
+        document.getElementById('moreBtn').addEventListener('click', () => {
+            const hiddenList = document.getElementById('hiddenStockList');
+            const moreBtn = document.getElementById('moreBtn');
+            if (hiddenList.classList.contains('d-none')) {
+                hiddenList.classList.remove('d-none');
+                moreBtn.innerText = '접기';
+                moreBtn.className = 'btn btn-secondary px-4 py-2 fw-bold';
+            } else {
+                hiddenList.classList.add('d-none');
+                moreBtn.innerText = `후순위 종목 더 보기`;
+                moreBtn.className = 'btn btn-outline-primary px-4 py-2 fw-bold';
+            }
+        });
+
+        // 엔터키를 쳐도 검색되게 만들기
+        document.getElementById('keywordInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') document.getElementById('searchBtn').click();
+        });
+    </script>
+</body>
+</html>
