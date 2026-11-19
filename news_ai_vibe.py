@@ -6,6 +6,8 @@ from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 import warnings
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
+from stock_price import enrich_categories_with_price
+
 # Groq API Key (OpenAI 호환)
 GROQ_API_KEY = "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"
 
@@ -42,8 +44,9 @@ async def analyze_trends_with_ai(keyword, news_items):
 {news_titles}
 요청:
 1. 시장 트렌드를 3개 요약 문장으로 trend_summary 배열에 담기.
-2. 검색 키워드에 맞춰 AI가 스스로 3~4개의 세부 카테고리(밸류체인 및 파생 테마)를 나누어 분석하고, 각 카테고리별로 코스닥 중소형주·전문 부품/솔루션 기업을 위주로 3~4개씩 추천할 것. 초대형 대기업(삼성전자, 애플, 구글, 마이크로소프트, 엔비디아, SK하이닉스, 현대차 등)은 가급적 제외할 것.
-3. 반환 JSON 형식은 아래와 같이 정확히 따를 것:
+2. 검색 키워드에 맞춰 AI가 스스로 3~4개의 세부 카테고리(밸류체인 및 파생 테마)를 나누어 분석하고, 각 카테고리별로 코스닥 중소형주·전문 부품/솔루션 기업을 위주로 3~4개씩 추천할 것.
+3. **중요: 반드시 KRX(코스피·코스닥) 또는 미국 증시(나스닥·뉴욕)에 상장된 실존 기업명 또는 티커만 추천할 것. 확실하지 않은 종목은 절대 생성하지 말 것.**
+4. 반환 JSON 형식은 아래와 같이 정확히 따를 것:
 {{
   "trend_summary": ["요약1", "요약2", "요약3"],
   "categories": [
@@ -52,15 +55,14 @@ async def analyze_trends_with_ai(keyword, news_items):
       "category_desc": "해당 카테고리가 수혜를 받는 이유 한 줄",
       "stocks": [
         {{
-          "company_name": "종목명",
-          "tag": "핵심 키워드 뱃지",
+          "company_name": "종목명(또는 영문티커)",
+          "tag": "핵심 키워드",
           "reason": "구체적인 수혜 이유"
         }}
       ]
     }}
   ]
 }}
-4. 모든 값은 100% 한국어로만 작성하고, company_name은 실제 한국 상장사명으로 정확히 작성할 것.
 """
 
     api_url = "https://api.groq.com/openai/v1/chat/completions"
@@ -111,6 +113,14 @@ async def analyze_trends_with_ai(keyword, news_items):
                     # 2. 백엔드에서 JSON 파싱 검증
                     try:
                         parsed_json = json.loads(text)
+                        # 주가 정보 추가
+                        if "categories" in parsed_json:
+                            categories_enriched = enrich_categories_with_price(parsed_json["categories"])
+                            result = {
+                                "trend_summary": parsed_json.get("trend_summary", []),
+                                "categories": categories_enriched
+                            }
+                            return json.dumps(result, ensure_ascii=False)
                         # 검증 통과 시 문자열로 직렬화하여 반환하거나 그대로 반환
                         return json.dumps(parsed_json, ensure_ascii=False)
                     except json.JSONDecodeError as jde:

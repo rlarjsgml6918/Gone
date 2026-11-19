@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+aiohttp
+beautifulsoup4
+yfinance
+python-dotenv
+pandas
+html5lib
+lxml
