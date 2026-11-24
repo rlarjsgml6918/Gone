@@ -1,9 +1,16 @@
+import os
 import urllib.request
 import json
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
+api_key = os.getenv("GROQ_API_KEY")
+if not api_key:
+    raise SystemExit("GROQ_API_KEY가 설정되지 않았습니다. .env 파일을 확인해주세요.")
 
 req = urllib.request.Request(
     'https://api.groq.com/openai/v1/models',
-    headers={'Authorization': 'Bearer AQ.Ab8RN6IH0mWI4D8m7GOSR0IgyOPp2B3JaJx4NT1gS3JsgVy3gQ'}
+    headers={'Authorization': f'Bearer {api_key}', 'User-Agent': 'geonis-stock-vibe/1.0'}
 )
 try:
     with urllib.request.urlopen(req) as response:

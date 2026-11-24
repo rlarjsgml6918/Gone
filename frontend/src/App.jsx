@@ -4,6 +4,9 @@ import { TrendSummary } from './components/TrendSummary';
 import { StockList } from './components/StockList';
 import { LoadingSpinner } from './components/LoadingSpinner';
 
+// 백엔드 주소: frontend/.env 에 VITE_API_URL=... 로 바꿀 수 있음 (없으면 로컬 개발 서버)
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+
 export function App() {
   const [keyword, setKeyword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -23,7 +26,7 @@ export function App() {
     setStocks([]);
 
     try {
-      const response = await fetch(`http://127.0.0.1:8000/api/analyze?keyword=${encodeURIComponent(keyword)}`);
+      const response = await fetch(`${API_BASE_URL}/api/analyze?keyword=${encodeURIComponent(keyword)}`);
       const responseText = await response.text();
 
       let data;
