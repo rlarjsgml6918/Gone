@@ -1,0 +1,34 @@
+// 백엔드 주소: frontend/.env 에 VITE_API_URL=... 로 바꿀 수 있음 (없으면 로컬 개발 서버)
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+
+async function getJson(path, params, signal) {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+  const res = await fetch(`${API_BASE_URL}${path}?${qs}`, { signal });
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`서버 응답이 올바른 JSON이 아닙니다: ${text.substring(0, 100)}...`);
+  }
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+/** 미국 하원의원 주식 거래 공시 (최근 30일) */
+export function fetchCongressTrades(signal) {
+  return getJson('/api/market/congress', {}, signal);
+}
+
+/** 메인 대시보드: 환율 6종 + 국내/미국 섹터 히트맵 */
+export function fetchMarketOverview(signal) {
+  return getJson('/api/market/overview', {}, signal);
+}
+
+/**
+ * 종목 상세 정보
+ * include: 'market'(시세·차트·지표) | 'insights'(관련주·뉴스·AI요약) | 'all'
+ */
+export function fetchStockDetail({ ticker, name, period = '1m', include = 'all' }, signal) {
+  return getJson('/api/stock/detail', { ticker, name, period, include }, signal);
+}

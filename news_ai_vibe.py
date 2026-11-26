@@ -4,6 +4,7 @@ import json
 import aiohttp
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 import os
+import re
 import warnings
 from dotenv import load_dotenv
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
@@ -75,56 +76,168 @@ async def analyze_trends_with_ai(keyword, news_items):
 }}
 """
 
-    api_url = "https://api.groq.com/openai/v1/chat/completions"
+    system = ("You are a professional financial analyst. You must write ALL output values "
+              "(trend_summary, company_name, reason) strictly in natural, fluent Korean. "
+              "Do not use English in the values. Only output valid JSON matching the requested format.")
+    text = await call_groq(system, prompt, max_tokens=4096)
+    return parse_json_text(text)  # 주가 조회는 main.py에서 한 번만 수행
 
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {GROQ_API_KEY}"
-    }
 
+# ──────────────────────────────────────────────────────────────
+# Groq 공통 호출
+# ──────────────────────────────────────────────────────────────
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature: float = 0.3) -> str:
+    """Groq(OpenAI 호환) 채팅 API를 호출해 응답 텍스트를 반환합니다."""
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {GROQ_API_KEY}"}
     payload = {
         "model": GROQ_MODEL,
-        "messages": [
-            {
-                "role": "system",
-                "content": "You are a professional financial analyst. You must write ALL output values (trend_summary, company_name, reason) strictly in natural, fluent Korean. Do not use English in the values. Only output valid JSON matching the requested format."
-            },
-            {"role": "user", "content": prompt}
-        ],
-        "temperature": 0.3,
-        "max_tokens": 4096,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
         "reasoning_effort": "low",
-        #response_format": {"type": "json_object"}
     }
-
     timeout = aiohttp.ClientTimeout(total=60)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post(api_url, headers=headers, json=payload) as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    text = data["choices"][0]["message"]["content"] or ""
-                    print(f"📥 Groq 응답 수신 ({len(text)}자)")
-
-                    # 1. 마크다운 코드블록 제거
-                    text = text.strip()
-                    if text.startswith('```'):
-                        lines = text.splitlines()
-                        if lines[0].strip().startswith('```'):
-                            lines = lines[1:]
-                        if lines and lines[-1].strip().startswith('```'):
-                            lines = lines[:-1]
-                        text = '\n'.join(lines).strip()
-
-                    # 2. JSON 파싱 (주가 조회는 main.py에서 한 번만 수행)
-                    try:
-                        return json.loads(text)
-                    except json.JSONDecodeError as jde:
-                        print(f"⚠️ JSON 파싱 실패: {jde}\n원문 앞부분: {text[:300]}")
-                        raise ValueError("AI 응답을 JSON으로 해석하지 못했습니다.") from jde
-
-                else:
-                    text = await resp.text()
-                    raise Exception(f"Groq API 서버 응답 에러 (코드: {resp.status}): {text}")
+            async with session.post(GROQ_URL, headers=headers, json=payload) as resp:
+                if resp.status != 200:
+                    raise Exception(f"Groq API 서버 응답 에러 (코드: {resp.status}): {await resp.text()}")
+                data = await resp.json()
+                text = data["choices"][0]["message"]["content"] or ""
+                print(f"📥 Groq 응답 수신 ({len(text)}자)")
+                return text.strip()
     except asyncio.TimeoutError:
         raise Exception("Groq API 서버 타임아웃")
+
+def parse_json_text(text: str):
+    """마크다운 코드블록(```json ... ```)을 벗겨내고 JSON으로 파싱합니다."""
+    text = (text or "").strip()
+    if text.startswith("```"):
+        lines = text.splitlines()[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as jde:
+        print(f"⚠️ JSON 파싱 실패: {jde}\n원문 앞부분: {text[:300]}")
+        raise ValueError("AI 응답을 JSON으로 해석하지 못했습니다.") from jde
+
+
+# ──────────────────────────────────────────────────────────────
+# 종목 상세 화면용: 관련 뉴스 / AI 요약 / 관련주
+# ──────────────────────────────────────────────────────────────
+from email.utils import parsedate_to_datetime
+import datetime as dt
+
+KST = dt.timezone(dt.timedelta(hours=9))
+
+async def _fetch_google_news(query: str) -> list:
+    url = f"https://news.google.com/rss/search?q={quote(query)}&hl=ko&gl=KR&ceid=KR:ko"
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+        async with session.get(url) as resp:
+            xml = await resp.text()
+    soup = BeautifulSoup(xml, "xml")   # html.parser는 <link> 내용을 버리므로 xml 파서 사용
+    articles = []
+    for item in soup.find_all("item"):
+        title = item.title.get_text(strip=True) if item.title else ""
+        source = item.source.get_text(strip=True) if item.source else ""
+        # 구글 뉴스 제목 끝의 " - 언론사" 제거
+        if source and title.endswith(f" - {source}"):
+            title = title[: -len(source) - 3].strip()
+        published, ts = None, 0.0
+        if item.pubDate:
+            try:
+                d = parsedate_to_datetime(item.pubDate.get_text(strip=True)).astimezone(KST)
+                published, ts = d.strftime("%Y-%m-%d %H:%M"), d.timestamp()
+            except Exception:
+                pass
+        if title:
+            articles.append({"title": title, "source": source or None, "published_at": published,
+                             "url": item.link.get_text(strip=True) if item.link else None, "_ts": ts})
+    return articles
+
+async def get_stock_news(ko_name: str, ticker: str = None, count: int = 8) -> list:
+    """종목 관련 최신 기사 (최신순, 중복 제목 제거)"""
+    queries = [f"{ko_name} 주가", ko_name]
+    if ticker and not ticker.isdigit():
+        queries.append(f"{ticker} 주식")
+    results = await asyncio.gather(*(_fetch_google_news(q) for q in queries), return_exceptions=True)
+
+    seen, merged = set(), []
+    for res in results:
+        if isinstance(res, Exception):
+            print(f"⚠️ 뉴스 수집 실패: {res}")
+            continue
+        for a in res:
+            key = re.sub(r"\s+", "", a["title"])[:40]
+            if key not in seen:
+                seen.add(key)
+                merged.append(a)
+    merged.sort(key=lambda a: a["_ts"], reverse=True)
+    # 최근 한 달 기사 우선
+    cutoff = dt.datetime.now(KST).timestamp() - 30 * 86400
+    recent = [a for a in merged if a["_ts"] >= cutoff] or merged
+    return [{k: v for k, v in a.items() if k != "_ts"} for a in recent[:count]]
+
+async def summarize_stock_news(display_name: str, articles: list) -> str | None:
+    """기사 제목들을 바탕으로 약 10줄 분량의 쉬운 한국어 요약을 만듭니다."""
+    if not articles:
+        return None
+    headlines = "\n".join(
+        f"- [{a.get('published_at') or '날짜 미상'}] {a['title']} ({a.get('source') or '출처 미상'})" for a in articles
+    )
+    system = ("당신은 개인 투자자에게 종목 뉴스를 쉽게 풀어 설명하는 한국어 증권 해설가입니다. "
+              "주어진 기사 제목에 근거한 내용만 쓰고, 기사에 없는 숫자나 사실을 지어내지 마세요. "
+              "매수·매도 권유는 하지 마세요.")
+    user = f"""종목: {display_name}
+최신 기사 제목:
+{headlines}
+
+위 기사들을 바탕으로 이 종목의 최근 상황을 10줄 내외로 요약해 주세요.
+- 최근 주요 이슈 → 실적·사업 동향 → 주가에 영향을 줄 수 있는 포인트 순서로 자연스럽게 이어지게 써 주세요.
+- 한 줄에 한 문장씩, 줄바꿈으로 구분하고 번호·기호·마크다운은 쓰지 마세요.
+- 전문용어는 처음 보는 사람도 이해할 수 있게 풀어서 써 주세요.
+- 요약문만 출력하세요."""
+    text = await call_groq(system, user, max_tokens=1500, temperature=0.4)
+    return split_summary_lines(text) or None
+
+
+def split_summary_lines(text: str) -> str:
+    """요약문을 '한 줄에 한 문장'으로 정리합니다.
+    AI가 줄바꿈 지시를 무시하고 한 문단으로 줄 때도 문장 끝(. ! ?) 기준으로 나눕니다."""
+    lines = [re.sub(r"^\s*(?:[-*•·]|\d+[.)])\s*", "", ln).replace("**", "").strip() for ln in (text or "").splitlines()]
+    lines = [ln for ln in lines if ln]
+    # 한 줄 안에 여러 문장이 있으면 문장 단위로 쪼갬 (숫자 소수점 "1.5%"는 뒤에 공백이 없어 안전)
+    sentences = []
+    for ln in lines:
+        sentences.extend(s.strip() for s in re.split(r"(?<=[.!?])\s+", ln) if s.strip())
+    return "\n".join(sentences)
+
+async def recommend_related_stocks(display_name: str, ticker: str, market: str, n: int = 7,
+                                   exclude: list | None = None) -> list:
+    """동종업계·테마 관련주 후보 이름 목록 (실존 검증은 호출하는 쪽에서 수행)
+    exclude: 이전 시도에서 실존 확인이 안 됐거나 이미 쓴 이름 (다시 추천하지 않도록)"""
+    exclude_line = ""
+    if exclude:
+        exclude_line = (f"\n- 다음 이름은 상장 종목에서 찾지 못했거나 이미 사용했으니 절대 다시 쓰지 마세요: {', '.join(exclude)}"
+                        "\n- 이름이 비슷한 가상의 회사를 만들지 말고, 시가총액이 큰 잘 알려진 실제 상장사를 고르세요.")
+    system = ("You are a professional equity analyst. Only output valid JSON. "
+              "Recommend only real companies currently listed on KRX (KOSPI/KOSDAQ) or US exchanges.")
+    user = f"""기준 종목: {display_name} (티커: {ticker}, 시장: {"한국" if market == "KR" else "미국"})
+
+이 종목과 같은 업종이거나 같은 테마로 함께 움직이는 관련 종목 {n}개를 추천해 주세요.
+- 기준 종목 자신은 제외하세요.
+- 직접 경쟁사·공급망 기업 위주로, 기준 종목과 같은 시장({"한국" if market == "KR" else "미국"}) 종목을 먼저 추천하세요. 업종이 다른 종목은 넣지 마세요.
+- 한국 종목: company_name에 KRX에 등록된 정확한 종목명만 쓰세요 (예: "한미반도체"). 괄호·코드를 붙이지 마세요.
+- 미국 종목: "한글명(영문 정식 회사명, 티커)" 형식으로 쓰세요 (예: "엔비디아(NVIDIA Corporation, NVDA)").
+- 실존 여부가 조금이라도 의심되면 빼고, 잘 알려진 대표 기업을 넣으세요.
+- reason은 관련된 이유를 15자 내외 한국어로.{exclude_line}
+
+반환 형식:
+{{"related": [{{"company_name": "...", "reason": "..."}}]}}"""
+    data = parse_json_text(await call_groq(system, user, max_tokens=1200, temperature=0.1))
+    items = data.get("related", []) if isinstance(data, dict) else []
+    return [i for i in items if isinstance(i, dict) and i.get("company_name")]

@@ -1,1 +1,25 @@
 @import "tailwindcss";
+
+@layer base {
+  body {
+    /* 한국어는 어절(띄어쓰기) 단위로 줄바꿈: "수혜 / 주 발굴" 같은 단어 중간 끊김 방지.
+       띄어쓰기 없이 아주 긴 문자열(URL 등)은 넘치지 않게 필요할 때만 끊음.
+       (anywhere는 flex 항목의 최소 너비까지 줄여 "Stoc / k"처럼 단어를 쪼개므로 break-word 사용) */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+}
+
+/* 움직임 줄이기 설정을 켠 사용자: 장식용 깜빡임과 카드가 떠오르는 효과만 끄고,
+   색·그림자 변화 같은 상태 신호는 그대로 둠. 로딩 스피너는 진행 중 신호라 느리게만 돌림 */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+  .animate-spin {
+    animation-duration: 2.5s;
+  }
+  [class*="hover:-translate-y"]:hover {
+    transform: none;
+  }
+}
