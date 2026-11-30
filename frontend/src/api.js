@@ -15,9 +15,19 @@ async function getJson(path, params, signal) {
   return data;
 }
 
+/** 홈 화면: 한국·미국 장 상태와 다음 개장·마감 시각 */
+export function fetchMarketClock(signal) {
+  return getJson('/api/market/clock', {}, signal);
+}
+
 /** 홈 화면: AI가 최근 뉴스로 고른 오늘의 추천 종목 (근거 기사 포함) */
 export function fetchTodayPicks(signal) {
   return getJson('/api/today-picks', {}, signal);
+}
+
+/** 유명 투자자 13명의 최신 13F 보유 종목과 분기 변화 */
+export function fetchFamousInvestors(signal) {
+  return getJson('/api/market/investors', {}, signal);
 }
 
 /** 미국 하원의원 주식 거래 공시 (최근 30일) */
@@ -28,6 +38,11 @@ export function fetchCongressTrades(signal) {
 /** 메인 대시보드: 환율 6종 + 국내/미국 섹터 히트맵 */
 export function fetchMarketOverview(signal) {
   return getJson('/api/market/overview', {}, signal);
+}
+
+/** 종목 AI 종합 분석: 급등·급락 이유, 호재 뉴스 성적표, 예상 가격 범위, 차트 신호 성적 */
+export function fetchStockAnalysis({ ticker, name }, signal) {
+  return getJson('/api/stock/analysis', { ticker, name }, signal);
 }
 
 /**

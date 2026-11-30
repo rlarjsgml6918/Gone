@@ -7,6 +7,7 @@ import { RelatedStocks } from './RelatedStocks';
 import { NewsSummary, ArticleList } from './NewsSection';
 import { SkeletonBlock } from './Skeleton';
 import { ChartSignals } from './ChartSignals';
+import { StockAnalysis } from './StockAnalysis';
 
 const PERIODS = [
   ['1d', '1일'], ['5d', '5일'], ['1m', '1개월'], ['6m', '6개월'], ['ytd', 'YTD'], ['1y', '1년'],
@@ -234,6 +235,8 @@ export function StockDetailModal({ stock, onClose }) {
           </aside>
 
           <div aria-busy={insightsLoading} className="min-w-0 lg:col-start-1 space-y-4 sm:space-y-6">
+            {/* 버튼을 눌렀을 때만 분석 (종목이 바뀌면 key로 초기화) */}
+            <StockAnalysis key={currentKey} stock={current} market={m?.market} />
             {insights.error && insights.key === currentKey ? (
               <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 text-red-700 text-sm p-4">
                 뉴스를 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요. ({insights.error})

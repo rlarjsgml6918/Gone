@@ -5,7 +5,7 @@ import json
 import time
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from news_ai_vibe import (get_news_titles, analyze_trends_with_ai, get_market_news, pick_today_stocks,
+from news_ai_vibe import (get_news_titles, analyze_trends_with_ai, get_market_news, pick_today_stocks, select_themes, rank_themes,
                           get_stock_news, summarize_stock_news, recommend_related_stocks)
 from contextlib import asynccontextmanager
 from chart_signals import SIGNAL_INFO
@@ -18,7 +18,8 @@ from stock_price import (enrich_categories_with_price, get_stock_price, resolve_
 @asynccontextmanager
 async def lifespan(_app):
     # 서버가 뜨자마자 메인 대시보드 데이터를 미리 계산해 두어 첫 화면을 빠르게
-    tasks = [asyncio.create_task(market_overview()), asyncio.create_task(congress_trades_api())]
+    tasks = [asyncio.create_task(market_overview()), asyncio.create_task(congress_trades_api()),
+             asyncio.create_task(famous_investors_api())]
     yield
     for task in tasks:
         task.cancel()
@@ -79,23 +80,29 @@ def hide_unverified_stocks(categories: list) -> list:
 
 
 @app.get("/api/analyze")
-async def analyze_keyword(keyword: str = "AI 안경"):
+async def analyze_keyword(keyword: str = "AI 안경", min_price: float | None = None, max_price: float | None = None):
+    """min_price·max_price: 1주 가격대(원). 미국 종목은 원·달러 환율로 환산해 비교"""
     keyword = keyword.strip()
     if not keyword:
         return {"error": "검색할 키워드를 입력해주세요."}
+    band = (min_price, max_price)
+    cache_key = (keyword, min_price, max_price)
 
-    if keyword in search_cache:
+    if cache_key in search_cache:
         # ⚡ 캐시 적중: AI 호출 없이 저장된 분석 결과 사용
-        print(f"⚡ [캐시 적중] '{keyword}'")
-        analysis = search_cache[keyword]
+        print(f"⚡ [캐시 적중] '{keyword}' {band_text(*band)}")
+        analysis = search_cache[cache_key]
     else:
         print(f"🌐 '{keyword}' 새로운 분석 요청")
         try:
-            news_data = await get_news_titles(keyword, count=5)
+            news_data = await get_news_titles(keyword, count=12)
             if not news_data:
                 return {"error": "뉴스를 가져오지 못했습니다."}
 
-            ai_result = await analyze_trends_with_ai(keyword, news_data)
+            # 실제 상장 종목 후보를 만들어 AI가 그 안에서만 한국 종목을 고르게 함 (실패하면 후보 없이 진행)
+            kr_candidates = await build_kr_candidates(keyword, news_data, band)
+            ai_result = await analyze_trends_with_ai(keyword, news_data, kr_candidates=kr_candidates,
+                                                     price_rule=band_text(*band) if any(x is not None for x in band) else "")
         except ValueError:
             return {"error": "AI 응답 형식이 올바르지 않습니다. 다시 시도해주세요."}
         except asyncio.TimeoutError:
@@ -113,7 +120,7 @@ async def analyze_keyword(keyword: str = "AI 안경"):
             return {"error": "AI가 분석한 수혜주 카테고리가 없습니다. 다른 키워드로 시도해주세요."}
 
         # 💡 검증을 통과한(필터링된) 결과만 캐시에 저장
-        search_cache[keyword] = analysis
+        search_cache[cache_key] = analysis
 
     # 캐시 원본이 주가 정보로 오염되지 않도록 복사본에 주가를 붙임
     result = copy.deepcopy(analysis)
@@ -123,6 +130,11 @@ async def analyze_keyword(keyword: str = "AI 안경"):
     result["categories"] = hide_unverified_stocks(result["categories"])
     if not result["categories"]:
         return {"error": "AI가 추천한 종목을 실제 상장 종목에서 찾지 못했습니다. 다른 키워드로 시도해주세요."}
+
+    # 💰 원화 기준 1주 가격(price_krw)을 붙이고, 가격대를 골랐다면 그 밖의 종목은 뺌
+    result["categories"] = apply_price_band(result["categories"], min_price, max_price, await usd_krw_rate())
+    if not result["categories"]:
+        return {"error": f"'{keyword}' 관련 종목 중 {band_text(min_price, max_price)} 가격대에서 추천할 종목을 찾지 못했어요. 가격대를 넓혀 보세요."}
 
     # 📈 실존 확인된 종목마다 차트 신호(20일 신고가 돌파·20일선 회복·과매도 등) 첨부
     await attach_chart_signals(result["categories"])
@@ -423,6 +435,7 @@ async def build_today_picks() -> dict:
             "display_name": p["company_name"], "ticker": p["ticker"], "market": p["market"],
             "price_text": p["price_text"], "change_rate": p["change_rate"], "change_text": p["change_text"],
             "theme": cand.get("theme"), "reason": cand.get("reason"), "risk": cand.get("risk"),
+            "current_price": p["current_price"],
             "evidence": evidence,
         })
         if len(picks) == TODAY_MAX_PICKS:
@@ -431,6 +444,9 @@ async def build_today_picks() -> dict:
     if not picks:
         raise RuntimeError("검증을 통과한 추천 종목이 없습니다.")
     await attach_chart_signals([{"stocks": picks}])
+    fx = await usd_krw_rate()
+    for p in picks:   # 화면의 가격대 필터용 (원화 기준 1주 가격)
+        p["price_krw"] = to_krw(p.get("current_price"), p.get("market"), fx)
     return {
         "market_summary": ai.get("market_summary"),
         "news_count": len(articles),
@@ -445,3 +461,166 @@ async def today_picks():
     part = await _market_part("today_picks", build_today_picks, ttl=TTL_TODAY)
     return {**(part.get("data") or {}), "stale": part.get("stale"),
             **({"error": part["error"]} if part.get("error") else {})}
+
+
+# ──────────────────────────────────────────────────────────────
+# 홈 화면: 한국·미국 장 시간 (market_clock.py)
+# ──────────────────────────────────────────────────────────────
+from market_clock import get_market_clock
+
+TTL_CLOCK = 60   # 실시간 장 상태는 1분마다 다시 확인 (카운트다운은 화면에서 매초 계산)
+
+
+@app.get("/api/market/clock")
+async def market_clock_api():
+    """한국·미국 장 상태(개장 전/장중/마감/휴장)와 다음 개장·마감 시각"""
+    part = await _market_part("clock", get_market_clock, ttl=TTL_CLOCK)
+    data = part.get("data") or {}
+    # 캐시된 응답이어도 화면이 시계 오차를 보정할 수 있게 지금 서버 시각을 다시 넣음
+    import datetime as _dt
+    return {**data, "server_now": _dt.datetime.now(_dt.timezone.utc).isoformat(), "stale": part.get("stale")}
+
+
+# ──────────────────────────────────────────────────────────────
+# 유명 투자자 보유 현황 (SEC 13F, famous_investors.py)
+# ──────────────────────────────────────────────────────────────
+from famous_investors import get_famous_investors
+
+TTL_INVESTORS = 6 * 3600   # 6시간 (13F는 분기마다 한 번 나옴)
+
+
+@app.get("/api/market/investors")
+async def famous_investors_api():
+    """유명 투자자 13명의 최신 13F 보유 종목과 직전 분기 대비 변화"""
+    part = await _market_part("investors", get_famous_investors, ttl=TTL_INVESTORS)
+    return {**(part.get("data") or {}), "updated_at": part.get("updated_at"), "stale": part.get("stale"),
+            **({"error": part["error"]} if part.get("error") else {})}
+
+
+# ──────────────────────────────────────────────────────────────
+# AI 추천용 한국 종목 후보 (가짜 종목 방지)
+# ──────────────────────────────────────────────────────────────
+from stock_price import get_naver_themes, theme_stocks, krx_names_in_text
+
+KR_CANDIDATE_LIMIT = 60     # 프롬프트가 너무 길어지지 않게
+
+
+async def build_kr_candidates(keyword: str, news_items: list, band=(None, None)) -> list:
+    """① 뉴스 제목에 직접 나온 상장사 + ② 키워드 관련 네이버 테마의 시총 상위 종목.
+    실패하면 빈 목록 (AI는 예전처럼 후보 없이 추천하고, 실존 검증 단계에서 걸러짐)"""
+    try:
+        all_themes = await asyncio.to_thread(get_naver_themes)
+        # 265개 테마 중 키워드·뉴스와 겹치는 것만 추려 AI에게 보냄 (무료 등급 분당 토큰 한도 절약)
+        themes = rank_themes(keyword, [a["title"] for a in news_items], all_themes)
+        theme_ids = await select_themes(keyword, news_items, themes) if themes else []
+        in_news = await asyncio.to_thread(krx_names_in_text, [a["title"] for a in news_items])
+        per_theme = await asyncio.gather(*(asyncio.to_thread(theme_stocks, no) for no in theme_ids))
+        names = list(dict.fromkeys(in_news + [n for group in per_theme for n in group]))
+        if any(x is not None for x in band):
+            # 가격을 아는 후보는 가격대 밖이면 뺌 (가격을 모르는 후보는 남기고, 최종 단계에서 다시 거름)
+            names = [n for n in names if NAVER_NAME_TO_PRICE.get(n) is None or in_band(NAVER_NAME_TO_PRICE[n], *band)]
+        names = names[:KR_CANDIDATE_LIMIT]
+        picked = [t["name"] for t in themes if t["no"] in theme_ids]
+        print(f"🎯 한국 종목 후보 {len(names)}개 (뉴스 {len(in_news)}개 + 테마 {picked})")
+        return names
+    except Exception as e:
+        print(f"⚠️ 종목 후보 만들기 실패, 후보 없이 진행: {e}")
+        return []
+
+
+# ──────────────────────────────────────────────────────────────
+# 종목 'AI 종합 분석' (stock_analysis.py) — 버튼을 눌렀을 때만, 하루 캐시
+# ──────────────────────────────────────────────────────────────
+from stock_analysis import build_stock_analysis
+
+TTL_ANALYSIS = 24 * 3600
+_analysis_locks = {}
+
+
+@app.get("/api/stock/analysis")
+async def stock_analysis_api(ticker: str = "", name: str = ""):
+    """급등·급락 이유, 호재 뉴스 성적표, 지금 뉴스, 예상 가격 범위, 차트 신호 성적"""
+    if not ticker.strip() and not name.strip():
+        return {"error": "ticker 또는 name이 필요합니다."}
+    target_key = ("target", ticker.strip().upper(), name.strip())
+    target = detail_cache.get(target_key)
+    if target is None:
+        target = await asyncio.to_thread(resolve_detail_target, ticker, name)
+        if target is None:
+            return {"error": "종목을 찾을 수 없습니다."}
+        detail_cache.set(target_key, target, TTL_TARGET)
+
+    key = ("analysis", target["code"])
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    lock = _analysis_locks.setdefault(target["code"], asyncio.Lock())
+    async with lock:                       # 같은 종목을 동시에 여러 번 분석하지 않도록
+        hit = detail_cache.get(key)
+        if hit is not None:
+            return hit
+        try:
+            result = await build_stock_analysis(target)
+        except Exception as e:
+            print(f"⚠️ 종합 분석 실패({target['code']}): {e}")
+            return {"error": f"종합 분석을 만들지 못했어요: {e}"}
+        return detail_cache.set(key, result, TTL_ANALYSIS)
+
+
+# ──────────────────────────────────────────────────────────────
+# 가격대 필터 (1주 가격, 원화 기준 — 미국 종목은 원·달러 환율로 환산)
+# ──────────────────────────────────────────────────────────────
+from stock_price import NAVER_NAME_TO_PRICE, yf_price_prev
+
+FALLBACK_USD_KRW = 1400.0
+
+
+async def usd_krw_rate() -> float:
+    """원·달러 환율 (10분 캐시). 실패하면 대략값"""
+    hit = detail_cache.get(("fx", "usd_krw"))
+    if hit is not None:
+        return hit
+    try:
+        price, _ = await asyncio.to_thread(yf_price_prev, "KRW=X")
+        rate = float(price) if price else FALLBACK_USD_KRW
+    except Exception:
+        rate = FALLBACK_USD_KRW
+    return detail_cache.set(("fx", "usd_krw"), rate, 600)
+
+
+def to_krw(price, market, fx: float):
+    if price is None:
+        return None
+    return round(price * fx) if market == "US" else round(price)
+
+
+def in_band(price_krw, lo=None, hi=None) -> bool:
+    return price_krw is not None and (lo is None or price_krw >= lo) and (hi is None or price_krw <= hi)
+
+
+def _won(v: float) -> str:
+    return f"{v / 10000:g}만원" if v >= 10000 else f"{int(v):,}원"
+
+
+def band_text(lo=None, hi=None) -> str:
+    if lo is None and hi is None:
+        return "전체 가격대"
+    if lo is None:
+        return f"{_won(hi)} 이하"
+    if hi is None:
+        return f"{_won(lo)} 이상"
+    return f"{_won(lo)}~{_won(hi)}"
+
+
+def apply_price_band(categories: list, lo, hi, fx: float) -> list:
+    """각 종목에 price_krw를 붙이고, 가격대 밖 종목은 빼며, 비게 된 카테고리도 뺌"""
+    kept = []
+    for cat in categories:
+        stocks = []
+        for s in cat["stocks"]:
+            s["price_krw"] = to_krw(s.get("current_price"), s.get("market"), fx)
+            if lo is None and hi is None or in_band(s["price_krw"], lo, hi):
+                stocks.append(s)
+        if stocks:
+            kept.append({**cat, "stocks": stocks})
+    return kept

@@ -43,9 +43,19 @@ async def get_news_titles(keyword, count=10):
         print(f"❌ 뉴스 수집 중 에러: {e}")
         return []
 
-async def analyze_trends_with_ai(keyword, news_items):
+async def analyze_trends_with_ai(keyword, news_items, kr_candidates=None, price_rule: str = ""):
+    """kr_candidates: 실제 상장된 한국 종목명 후보. 주어지면 한국 종목은 이 목록 안에서만 고르게 함
+    (AI가 그럴듯한 가짜 종목명을 지어내는 문제를 막기 위함)"""
     print("🤖 Groq AI가 뉴스를 읽고 수혜주를 분석하는 중...")
     news_titles = "\n".join([f"- {item['title']}" for item in news_items])
+    candidate_rule = ""
+    if kr_candidates:
+        candidate_rule = (
+            "\n   - **한국 종목은 아래 '한국 종목 후보' 목록에 있는 이름만 그대로 쓸 것. 목록에 없는 한국 종목은 절대 쓰지 말 것.**"
+            f"\n   - 한국 종목 후보 ({len(kr_candidates)}개, 모두 실제 상장 종목): {', '.join(kr_candidates)}"
+        )
+    if price_rule:
+        candidate_rule += f"\n   - **가격 조건: 1주 가격이 {price_rule}인 종목만 추천할 것.** (미국 종목은 원화로 환산해 판단)"
 
     prompt = f"""키워드: {keyword}
 뉴스:
@@ -56,7 +66,7 @@ async def analyze_trends_with_ai(keyword, news_items):
 3. **중요: 반드시 KRX(코스피·코스닥) 또는 미국 증시(나스닥·뉴욕)에 상장된 실존 기업명 또는 티커만 추천할 것. 확실하지 않은 종목은 절대 생성하지 말 것.**
    - 한국 종목: company_name에 KRX에 등록된 정확한 종목명만 쓸 것 (예: "한미반도체"). 괄호·코드·설명을 붙이지 말 것.
    - 미국 종목: "한글명(영문 정식 회사명, 티커)" 형식으로 쓸 것 (예: "엔비디아(NVIDIA Corporation, NVDA)").
-   - 실존 여부가 조금이라도 의심되면 그 종목은 빼고, 차라리 잘 알려진 대표 기업을 넣을 것.
+   - 실존 여부가 조금이라도 의심되면 그 종목은 빼고, 차라리 잘 알려진 대표 기업을 넣을 것.{candidate_rule}
 4. 반환 JSON 형식은 아래와 같이 정확히 따를 것:
 {{
   "trend_summary": ["요약1", "요약2", "요약3"],
@@ -79,8 +89,74 @@ async def analyze_trends_with_ai(keyword, news_items):
     system = ("You are a professional financial analyst. You must write ALL output values "
               "(trend_summary, company_name, reason) strictly in natural, fluent Korean. "
               "Do not use English in the values. Only output valid JSON matching the requested format.")
-    text = await call_groq(system, prompt, max_tokens=4096)
+    text = await call_groq(system, prompt, max_tokens=4096, json_mode=True)
     return parse_json_text(text)  # 주가 조회는 main.py에서 한 번만 수행
+
+
+# 키워드와 테마 이름이 글자로는 안 겹치는 흔한 동의어 (예: '원전' ↔ '원자력발전')
+THEME_ALIASES = {
+    "원전": ["원자력"], "원자력": ["원전"], "배터리": ["2차전지"], "이차전지": ["2차전지"], "2차전지": ["배터리"],
+    "전기차": ["2차전지", "전기차"], "휴머노이드": ["로봇"], "로봇": ["휴머노이드"], "인공지능": ["AI"], "AI": ["인공지능"],
+    "방산": ["방위산업"], "방위산업": ["방산"], "제약": ["바이오"], "바이오": ["제약"], "비만": ["비만치료제"],
+    "자율주행": ["자율주행차"], "우주": ["우주항공"], "조선": ["조선"], "가상화폐": ["비트코인", "가상화폐"], "코인": ["비트코인"],
+}
+
+
+def _bigrams(text: str) -> set:
+    t = re.sub(r"\s+", "", text.lower())
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def rank_themes(keyword: str, texts: list, themes: list, top: int = 30) -> list:
+    """AI에게 보낼 테마를 미리 추림 (무료 등급 분당 토큰 한도 때문에 265개 전체를 보내지 않음).
+    키워드·동의어가 테마 이름에 들어가면 큰 점수, 키워드·뉴스 제목과 겹치는 두 글자 조각 수만큼 작은 점수"""
+    words = [keyword] + THEME_ALIASES.get(keyword, []) + [w for k, v in THEME_ALIASES.items() if k in keyword for w in v]
+    key_grams = set().union(*(_bigrams(w) for w in words))
+    news_grams = _bigrams(" ".join(texts))
+    scored = []
+    for t in themes:
+        name = t["name"].lower()
+        grams = _bigrams(name)
+        score = 10 * sum(1 for w in words if w.lower() in name) + 3 * len(grams & key_grams) + len(grams & news_grams) / max(len(grams), 1)
+        if score >= 1:
+            scored.append((score, t))
+    scored.sort(key=lambda x: -x[0])
+    return [t for _, t in scored[:top]]
+
+
+def valid_theme_ids(raw, allowed: set, max_n: int = 4) -> list:
+    """AI가 고른 테마 번호 중 실제 목록에 있는 것만 (순서 유지, 중복 제거, 최대 max_n개)"""
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        try:
+            n = int(x)
+        except (TypeError, ValueError):
+            continue
+        if n in allowed and n not in out:
+            out.append(n)
+        if len(out) == max_n:
+            break
+    return out
+
+
+async def select_themes(keyword: str, news_items: list, themes: list, max_n: int = 4) -> list:
+    """네이버 테마 목록(닫힌 선택지) 중 키워드와 관련된 테마 번호를 AI가 고름"""
+    theme_lines = "\n".join(f"[{t['no']}] {t['name']}" for t in themes)
+    headlines = "\n".join(f"- {a['title']}" for a in news_items[:10])
+    system = "You map a Korean stock keyword to related themes. Choose only from the given list. Output JSON only."
+    user = f"""키워드: {keyword}
+관련 뉴스:
+{headlines}
+
+아래 네이버 증권 테마 목록에서 이 키워드와 가장 직접 관련된 테마를 최대 {max_n}개 고르세요.
+목록에 있는 번호만 쓰고, 관련이 약하면 적게 골라도 됩니다.
+
+테마 목록:
+{theme_lines}
+
+반환 형식: {{"theme_ids": [번호, 번호]}}"""
+    data = parse_json_text(await call_groq(system, user, max_tokens=800, temperature=0.0, json_mode=True))
+    return valid_theme_ids((data or {}).get("theme_ids"), {t["no"] for t in themes}, max_n)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -88,8 +164,10 @@ async def analyze_trends_with_ai(keyword, news_items):
 # ──────────────────────────────────────────────────────────────
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
-async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature: float = 0.3) -> str:
-    """Groq(OpenAI 호환) 채팅 API를 호출해 응답 텍스트를 반환합니다."""
+async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature: float = 0.3,
+                    json_mode: bool = False) -> str:
+    """Groq(OpenAI 호환) 채팅 API를 호출해 응답 텍스트를 반환합니다.
+    json_mode=True면 Groq의 JSON 모드로 항상 문법상 올바른 JSON만 받음 (프롬프트에 JSON 지시가 있어야 함)"""
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {GROQ_API_KEY}"}
     payload = {
         "model": GROQ_MODEL,
@@ -98,18 +176,37 @@ async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature:
         "max_tokens": max_tokens,
         "reasoning_effort": "low",
     }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
     timeout = aiohttp.ClientTimeout(total=60)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post(GROQ_URL, headers=headers, json=payload) as resp:
-                if resp.status != 200:
-                    raise Exception(f"Groq API 서버 응답 에러 (코드: {resp.status}): {await resp.text()}")
-                data = await resp.json()
-                text = data["choices"][0]["message"]["content"] or ""
-                print(f"📥 Groq 응답 수신 ({len(text)}자)")
-                return text.strip()
+            for attempt in range(2):
+                async with session.post(GROQ_URL, headers=headers, json=payload) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        text = data["choices"][0]["message"]["content"] or ""
+                        print(f"📥 Groq 응답 수신 ({len(text)}자)")
+                        return text.strip()
+                    body = await resp.text()
+                    # 무료 등급은 분당 토큰 한도가 작음 → Groq가 알려준 대기 시간이 짧으면 한 번 기다렸다 재시도
+                    wait = _retry_after_seconds(body) if resp.status == 429 else None
+                    if attempt == 0 and wait is not None and wait <= 15:
+                        print(f"⏳ Groq 분당 한도 → {wait:.1f}초 뒤 재시도")
+                        await asyncio.sleep(wait + 0.5)
+                        continue
+                    raise Exception(f"Groq API 서버 응답 에러 (코드: {resp.status}): {body}")
     except asyncio.TimeoutError:
         raise Exception("Groq API 서버 타임아웃")
+
+
+def _retry_after_seconds(body: str):
+    """Groq 429 메시지의 'Please try again in 5.12s' / '480ms'에서 대기 시간(초)을 꺼냄"""
+    m = re.search(r"try again in ([\d.]+)(ms|s)", body or "")
+    if not m:
+        return None
+    value = float(m.group(1))
+    return value / 1000 if m.group(2) == "ms" else value
 
 def parse_json_text(text: str):
     """마크다운 코드블록(```json ... ```)을 벗겨내고 JSON으로 파싱합니다."""
@@ -238,7 +335,7 @@ async def recommend_related_stocks(display_name: str, ticker: str, market: str, 
 
 반환 형식:
 {{"related": [{{"company_name": "...", "reason": "..."}}]}}"""
-    data = parse_json_text(await call_groq(system, user, max_tokens=1200, temperature=0.1))
+    data = parse_json_text(await call_groq(system, user, max_tokens=1200, temperature=0.1, json_mode=True))
     items = data.get("related", []) if isinstance(data, dict) else []
     return [i for i in items if isinstance(i, dict) and i.get("company_name")]
 
@@ -297,7 +394,7 @@ async def pick_today_stocks(articles: list, n: int = 8) -> dict:
 
 반환 형식:
 {{"market_summary": "...", "picks": [{{"company_name": "...", "theme": "...", "reason": "...", "evidence": [{{"article_ids": [1, 3], "why": "..."}}], "risk": "..."}}]}}"""
-    data = parse_json_text(await call_groq(system, user, max_tokens=3500, temperature=0.2))
+    data = parse_json_text(await call_groq(system, user, max_tokens=3500, temperature=0.2, json_mode=True))
     if not isinstance(data, dict):
         raise ValueError("AI 응답 형식이 올바르지 않습니다.")
     picks = [p for p in data.get("picks", []) if isinstance(p, dict) and p.get("company_name")]

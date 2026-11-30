@@ -109,6 +109,9 @@ def resolve_stock(name: str):
     for item in listing:
         if item["Name"].replace(" ", "") == target:
             return {"code": item["Code"], "market": "KR", "display_name": item["Name"], "expect_name": None}
+    # 네이버 표기 이름(예: 'LS ELECTRIC' — KRX 정식 명칭은 '엘에스일렉트릭')이면 네이버에서 받은 코드로
+    if target in NAVER_NAME_TO_CODE:
+        return {"code": NAVER_NAME_TO_CODE[target], "market": "KR", "display_name": base, "expect_name": None}
     # 이름이 안 맞으면 6자리 코드 사용 — 단, 실제 상장목록에 있는 코드만
     code_to_name = {item["Code"]: item["Name"] for item in listing}
     for cand in [base] + parts:
@@ -773,6 +776,70 @@ def get_chart_signals(code: str, market: str) -> dict:
         print(f"⚠️ 차트 신호 계산 실패({code}): {e}")
         return {"available": False, "reason": "일봉 데이터를 불러오지 못했어요.", "signals": []}
     return find_signals([c for _, c in rows], rows[-1][0].isoformat() if rows else None)
+
+
+# ──────────────────────────────────────────────────────────────
+# AI 추천용 '실제 종목 후보' (가짜 종목을 지어내지 않도록 AI에게 고를 목록을 줌)
+# ──────────────────────────────────────────────────────────────
+NAVER_THEME = "https://m.stock.naver.com/api/stocks/theme"
+NAVER_NAME_TO_CODE = {}            # 네이버 종목명(공백 제거) → 종목코드 (resolve_stock에서 KRX 이름이 안 맞을 때 사용)
+NAVER_NAME_TO_PRICE = {}           # 네이버 종목명 → 현재가(원). 가격대에 맞는 후보만 AI에게 주기 위함
+_theme_list_cache = {"at": 0.0, "groups": []}
+_theme_stock_cache = {}            # no → (at, stocks)
+THEME_LIST_TTL = 24 * 3600
+THEME_STOCK_TTL = 3600
+
+
+def get_naver_themes() -> list:
+    """네이버 증권 테마 전체 목록 [{no, name, count}] (하루 캐시)"""
+    if time.time() - _theme_list_cache["at"] < THEME_LIST_TTL and _theme_list_cache["groups"]:
+        return _theme_list_cache["groups"]
+    groups, page = [], 1
+    while page <= 5:
+        data = _naver_json(f"{NAVER_THEME}?page={page}&pageSize={NAVER_PAGE_SIZE}")
+        batch = data.get("groups", [])
+        groups += [{"no": g["no"], "name": g["name"], "count": g.get("totalCount")} for g in batch]
+        if len(batch) < NAVER_PAGE_SIZE:
+            break
+        page += 1
+    _theme_list_cache.update(at=time.time(), groups=groups)
+    return groups
+
+
+def theme_stocks(no: int, limit: int = 15) -> list:
+    """테마에 속한 실제 상장 종목 중 시가총액 상위 `limit`개의 종목명 (1시간 캐시)"""
+    hit = _theme_stock_cache.get(no)
+    if hit and time.time() - hit[0] < THEME_STOCK_TTL:
+        return hit[1][:limit]
+    data = _naver_json(f"{NAVER_THEME}/{no}?page=1&pageSize={NAVER_PAGE_SIZE}")
+    stocks = sorted(data.get("stocks", []), key=lambda s: _num(s.get("marketValue")) or 0, reverse=True)
+    names = [s["stockName"] for s in stocks if s.get("stockName")]
+    # 네이버 표기와 KRX 정식 명칭이 다른 종목이 있어서(예: 'LS ELECTRIC' ↔ '엘에스일렉트릭') 코드를 기억해 둠
+    for s in stocks:
+        if s.get("stockName") and s.get("itemCode"):
+            NAVER_NAME_TO_CODE[s["stockName"].replace(" ", "")] = s["itemCode"]
+        if s.get("stockName") and _num(s.get("closePrice")):
+            NAVER_NAME_TO_PRICE[s["stockName"]] = _num(s.get("closePrice"))   # 가격대 필터용 현재가
+    _theme_stock_cache[no] = (time.time(), names)
+    return names[:limit]
+
+
+def krx_names_in_text(texts: list, listing: list = None, min_len: int = 3) -> list:
+    """뉴스 제목들에 그대로 등장하는 KRX 상장 종목명 (등장 순서대로, 중복 제거).
+    2글자 이름(예: '대상')은 일반 단어와 헷갈려서 제외"""
+    listing = listing if listing is not None else get_krx_listing()
+    joined = "\n".join(texts)
+    found = []
+    for item in listing:
+        name = item["Name"]
+        if len(name) >= min_len and name in joined:
+            found.append((joined.index(name), name))
+    seen, out = set(), []
+    for _, name in sorted(found):
+        if name not in seen:
+            seen.add(name)
+            out.append(name)
+    return out
 
 
 if __name__ == "__main__":

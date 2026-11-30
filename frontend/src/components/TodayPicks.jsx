@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchTodayPicks } from '../api';
 import { changeTone, TONE_BADGE } from '../utils/format';
 import { SignalBadges } from './SignalBadges';
+import { inBand } from '../utils/priceBand';
 
 // '2026-11-30 09:12' → '11/30 09:12'
 const shortTime = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))} ${s.slice(11, 16)}` : '');
@@ -114,7 +115,7 @@ function PickCard({ pick, onSelectStock }) {
 }
 
 /** 홈 화면: 오늘의 AI 추천 종목 */
-export function TodayPicks({ onSelectStock }) {
+export function TodayPicks({ onSelectStock, priceBand }) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
 
   useEffect(() => {
@@ -126,6 +127,8 @@ export function TodayPicks({ onSelectStock }) {
   }, []);
 
   const { data, loading, error } = state;
+  const picks = (data?.picks ?? []).filter((p) => inBand(p.price_krw, priceBand));
+  const filtered = priceBand && priceBand.key !== 'all';
 
   return (
     <section aria-labelledby="today-title" aria-busy={loading} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 min-w-0">
@@ -173,9 +176,20 @@ export function TodayPicks({ onSelectStock }) {
               {data.market_summary}
             </p>
           )}
-          <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
-            {data.picks.map((p) => <PickCard key={p.ticker} pick={p} onSelectStock={onSelectStock} />)}
-          </ul>
+          {filtered && (
+            <p className="mt-3 text-xs text-slate-600">
+              💰 <b>{priceBand.label}</b> 가격대만 보여주고 있어요 ({data.picks.length}개 중 {picks.length}개)
+            </p>
+          )}
+          {picks.length === 0 ? (
+            <p className="mt-4 rounded-xl bg-slate-50 py-6 text-center text-sm text-slate-600">
+              오늘 추천 중에는 {priceBand?.label} 가격대 종목이 없어요. 가격대를 바꾸거나, 위에서 키워드로 검색하면 이 가격대 안에서 골라 드려요.
+            </p>
+          ) : (
+            <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+              {picks.map((p) => <PickCard key={p.ticker} pick={p} onSelectStock={onSelectStock} />)}
+            </ul>
+          )}
           <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
             실제 상장 여부와 근거 기사를 확인한 종목만 보여줘요. 목표가 하향·급락 같은 부정적 기사는 근거에서 뺐어요. 1시간마다 새로 분석해요.
           </p>

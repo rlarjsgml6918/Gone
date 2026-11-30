@@ -5,6 +5,9 @@ import { StockList } from './components/StockList';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { MarketDashboard } from './components/MarketDashboard';
 import { TodayPicks } from './components/TodayPicks';
+import { PriceBandFilter } from './components/PriceBandFilter';
+import { PRICE_BANDS, inBand } from './utils/priceBand';
+import { MarketClock } from './components/MarketClock';
 import { API_BASE_URL } from './api';
 
 // 상세 모달(차트 라이브러리 포함)은 카드를 처음 눌렀을 때만 불러와서 첫 화면을 가볍게 유지
@@ -19,8 +22,14 @@ export function App() {
   const [stocks, setStocks] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [selectedStock, setSelectedStock] = useState(null); // { ticker, name }
+  const [priceBand, setPriceBand] = useState(PRICE_BANDS[0]);   // 추천 종목 가격대 (1주 가격, 원)
+  const [searchedBand, setSearchedBand] = useState(PRICE_BANDS[0]); // 마지막 검색 때 쓴 가격대
   const [error, setError] = useState(null); // { title, message } — 팝업 대신 화면 안에 표시
   const closeDetail = useCallback(() => setSelectedStock(null), []);
+  // 가격대를 바꾸면 이미 받은 결과도 바로 그 가격대만 보여줌 (서버가 붙여 준 원화 기준 price_krw로 비교)
+  const visibleCategories = stocks
+    .map((c) => ({ ...c, stocks: c.stocks.filter((s) => inBand(s.price_krw, priceBand)) }))
+    .filter((c) => c.stocks.length > 0);
   const searchId = useRef(0); // 검색 요청 번호: 홈으로 돌아간 뒤 늦게 도착한 이전 결과를 버리기 위함
 
   // 홈으로: 검색 결과·오류·열린 상세 화면을 모두 초기화하고 맨 위로 이동
@@ -51,7 +60,11 @@ export function App() {
     setStocks([]);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/analyze?keyword=${encodeURIComponent(keyword)}`);
+      const params = new URLSearchParams({ keyword });
+      if (priceBand.min != null) params.set('min_price', priceBand.min);
+      if (priceBand.max != null) params.set('max_price', priceBand.max);
+      setSearchedBand(priceBand);
+      const response = await fetch(`${API_BASE_URL}/api/analyze?${params}`);
       const responseText = await response.text();
       if (myId !== searchId.current) return; // 그 사이 홈으로 이동했거나 새 검색을 시작함
 
@@ -148,6 +161,7 @@ export function App() {
         </div>
 
         <SearchBar keyword={keyword} setKeyword={setKeyword} onSearch={handleSearch} isLoading={isLoading} />
+        <PriceBandFilter value={priceBand} onChange={setPriceBand} />
 
         {error && (
           <div
@@ -174,7 +188,22 @@ export function App() {
         {!isLoading && hasSearched && (
           <div>
             <TrendSummary summary={trendSummary} />
-            <StockList categories={stocks} onSelectStock={setSelectedStock} />
+            {priceBand.key !== searchedBand.key && (
+              <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
+                <span>가격대를 <b>{priceBand.label}</b>(으)로 바꿨어요. 지금은 기존 결과에서 이 가격대만 보여주고 있어요.</span>
+                <button type="button" onClick={handleSearch}
+                        className="rounded-lg bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-700 cursor-pointer">
+                  이 가격대로 다시 분석
+                </button>
+              </div>
+            )}
+            {visibleCategories.length === 0 && stocks.length > 0 ? (
+              <p className="py-10 text-center text-slate-600">
+                {priceBand.label} 가격대에 맞는 추천 종목이 없어요. 위의 '이 가격대로 다시 분석'을 눌러 보세요.
+              </p>
+            ) : (
+              <StockList categories={visibleCategories} onSelectStock={setSelectedStock} />
+            )}
           </div>
         )}
 
@@ -182,7 +211,8 @@ export function App() {
         <div className={hasSearched || isLoading ? 'mt-12 pt-8 border-t border-slate-200' : ''}>
           {/* 오늘의 AI 추천 종목 → 시장 대시보드 순서. 종목을 누르면 상세 화면이 열림 */}
           <div className="space-y-4 sm:space-y-6">
-            <TodayPicks onSelectStock={setSelectedStock} />
+            <MarketClock />
+            <TodayPicks onSelectStock={setSelectedStock} priceBand={priceBand} />
             <MarketDashboard onSelectStock={setSelectedStock} />
           </div>
         </div>

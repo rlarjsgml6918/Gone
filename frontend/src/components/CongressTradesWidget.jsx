@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { fetchCongressTrades } from '../api';
+import { FamousInvestors } from './FamousInvestors';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
 const amountRange = (lo, hi) => (lo == null ? '금액 미상' : hi == null ? `${usd.format(lo)} 이상` : `${usd.format(lo)}–${usd.format(hi)}`);
@@ -96,6 +97,7 @@ function FilingCard({ filing, onSelectStock }) {
 export function CongressTradesWidget({ onSelectStock }) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
   const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState('congress'); // congress: 의원 거래 | investors: 유명 투자자
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -111,18 +113,42 @@ export function CongressTradesWidget({ onSelectStock }) {
 
   return (
     <section aria-labelledby="congress-title" aria-busy={loading} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 min-w-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-3">
         <div>
-          <h3 id="congress-title" className="text-lg font-bold text-slate-900">미국 의원 주식 거래</h3>
+          <h3 id="congress-title" className="text-lg font-bold text-slate-900">미국 의원 · 유명 투자자 거래</h3>
           <p className="text-xs text-slate-500">
-            하원 공개 거래 보고서(PTR) · 최근 {data?.days ?? 30}일
-            {data && ` · 공시 ${data.total_filings}건 중 최신 ${filings.length}건`}
-            {data?.stale && <span className="ml-1 text-amber-700">(갱신 지연 중)</span>}
+            {tab === 'congress' ? (
+              <>
+                하원 공개 거래 보고서(PTR) · 최근 {data?.days ?? 30}일
+                {data && ` · 공시 ${data.total_filings}건 중 최신 ${filings.length}건`}
+                {data?.stale && <span className="ml-1 text-amber-700">(갱신 지연 중)</span>}
+              </>
+            ) : (
+              '유명 투자자 13명의 분기별 보유 종목 공시(SEC 13F)'
+            )}
           </p>
         </div>
-        {data?.updated_at && <p className="text-xs text-slate-500 tabular-nums">{data.updated_at.slice(11, 16)} 확인</p>}
+        <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="보기 선택">
+          {[['congress', '의원 거래'], ['investors', '유명 투자자']].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={tab === value}
+              onClick={() => setTab(value)}
+              className={`px-3 py-1 rounded-md text-sm font-semibold transition-colors cursor-pointer ${
+                tab === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {tab === 'investors' ? (
+        <FamousInvestors onSelectStock={onSelectStock} />
+      ) : (
+      <>
       {loading && (
         <div className="grid gap-3 md:grid-cols-2" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-xl bg-slate-100 animate-pulse" />)}
@@ -181,6 +207,8 @@ export function CongressTradesWidget({ onSelectStock }) {
             상원 공시는 포함하지 않아요. 데이터: 미국 하원 사무처 · 파서: day-trader-skill trader-pelosi (MIT).
           </p>
         </>
+      )}
+      </>
       )}
     </section>
   );
