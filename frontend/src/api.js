@@ -15,6 +15,11 @@ async function getJson(path, params, signal) {
   return data;
 }
 
+/** 홈 화면: AI가 최근 뉴스로 고른 오늘의 추천 종목 (근거 기사 포함) */
+export function fetchTodayPicks(signal) {
+  return getJson('/api/today-picks', {}, signal);
+}
+
 /** 미국 하원의원 주식 거래 공시 (최근 30일) */
 export function fetchCongressTrades(signal) {
   return getJson('/api/market/congress', {}, signal);

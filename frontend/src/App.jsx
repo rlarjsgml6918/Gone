@@ -1,9 +1,10 @@
-import React, { lazy, Suspense, useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { TrendSummary } from './components/TrendSummary';
 import { StockList } from './components/StockList';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { MarketDashboard } from './components/MarketDashboard';
+import { TodayPicks } from './components/TodayPicks';
 import { API_BASE_URL } from './api';
 
 // 상세 모달(차트 라이브러리 포함)은 카드를 처음 눌렀을 때만 불러와서 첫 화면을 가볍게 유지
@@ -20,6 +21,20 @@ export function App() {
   const [selectedStock, setSelectedStock] = useState(null); // { ticker, name }
   const [error, setError] = useState(null); // { title, message } — 팝업 대신 화면 안에 표시
   const closeDetail = useCallback(() => setSelectedStock(null), []);
+  const searchId = useRef(0); // 검색 요청 번호: 홈으로 돌아간 뒤 늦게 도착한 이전 결과를 버리기 위함
+
+  // 홈으로: 검색 결과·오류·열린 상세 화면을 모두 초기화하고 맨 위로 이동
+  const goHome = () => {
+    searchId.current += 1;
+    setKeyword('');
+    setIsLoading(false);
+    setTrendSummary('');
+    setStocks([]);
+    setHasSearched(false);
+    setError(null);
+    setSelectedStock(null);
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
 
   const handleSearch = async () => {
     if (!keyword.trim()) {
@@ -28,6 +43,7 @@ export function App() {
       return;
     }
 
+    const myId = ++searchId.current;
     setError(null);
     setIsLoading(true);
     setHasSearched(true);
@@ -37,6 +53,7 @@ export function App() {
     try {
       const response = await fetch(`${API_BASE_URL}/api/analyze?keyword=${encodeURIComponent(keyword)}`);
       const responseText = await response.text();
+      if (myId !== searchId.current) return; // 그 사이 홈으로 이동했거나 새 검색을 시작함
 
       let data;
       try {
@@ -67,6 +84,7 @@ export function App() {
       setTrendSummary(aiData.trend_summary || []);
       setStocks(aiData.categories || []);
     } catch (err) {
+      if (myId !== searchId.current) return;
       console.error('API Error:', err);
       const offline = err instanceof TypeError; // fetch 자체 실패 = 서버 연결 불가
       setError({
@@ -77,7 +95,7 @@ export function App() {
       });
       setHasSearched(false);
     } finally {
-      setIsLoading(false);
+      if (myId === searchId.current) setIsLoading(false);
     }
   };
 
@@ -86,15 +104,35 @@ export function App() {
       {/* Header */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          {/* 로고를 누르면 홈으로 */}
+          <button
+            type="button"
+            onClick={goHome}
+            aria-label="Geoni's Stock Vibe 홈으로 이동"
+            className="flex items-center gap-3 rounded-lg -ml-1 px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          >
             <span className="text-3xl" aria-hidden="true">🚀</span>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-blue-700 whitespace-nowrap" translate="no">
+            <span className="text-xl sm:text-2xl font-black tracking-tight text-blue-700 whitespace-nowrap" translate="no">
               Geoni's Stock Vibe
-            </h1>
+            </span>
+          </button>
+          <div className="flex items-center gap-3">
+            <span className="hidden md:inline text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+              AI Stock & Trend Analyzer
+            </span>
+            <nav aria-label="주요 메뉴">
+              <button
+                type="button"
+                onClick={goHome}
+                aria-current={!hasSearched && !isLoading ? 'page' : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                  !hasSearched && !isLoading ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span aria-hidden="true">🏠</span> 홈
+              </button>
+            </nav>
           </div>
-          <span className="hidden sm:inline text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
-            AI Stock & Trend Analyzer
-          </span>
         </div>
       </header>
 
@@ -142,7 +180,11 @@ export function App() {
 
         {/* 시장 대시보드: 검색 전에는 검색창 바로 아래, 검색 후에는 분석 결과 아래에 표시 */}
         <div className={hasSearched || isLoading ? 'mt-12 pt-8 border-t border-slate-200' : ''}>
-          <MarketDashboard onSelectStock={setSelectedStock} />
+          {/* 오늘의 AI 추천 종목 → 시장 대시보드 순서. 종목을 누르면 상세 화면이 열림 */}
+          <div className="space-y-4 sm:space-y-6">
+            <TodayPicks onSelectStock={setSelectedStock} />
+            <MarketDashboard onSelectStock={setSelectedStock} />
+          </div>
         </div>
       </main>
 

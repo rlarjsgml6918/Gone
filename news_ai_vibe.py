@@ -241,3 +241,64 @@ async def recommend_related_stocks(display_name: str, ticker: str, market: str, 
     data = parse_json_text(await call_groq(system, user, max_tokens=1200, temperature=0.1))
     items = data.get("related", []) if isinstance(data, dict) else []
     return [i for i in items if isinstance(i, dict) and i.get("company_name")]
+
+
+# ──────────────────────────────────────────────────────────────
+# 홈 화면: 오늘의 AI 추천 종목
+# ──────────────────────────────────────────────────────────────
+# 시장 전반 뉴스 검색어 (when:Nd = 최근 N일 기사만)
+MARKET_NEWS_QUERIES = [
+    "특징주 when:1d", "증시 마감 when:1d", "미국 증시 when:1d", "급등 종목 when:1d",
+    "수혜주 when:2d", "목표주가 when:2d", "실적 주가 when:2d", "수주 계약 주가 when:2d",
+]
+
+
+async def get_market_news(limit: int = 50, hours: int = 48) -> list:
+    """여러 검색어로 최근 시장 뉴스를 모아 중복을 빼고 최신순으로 반환 (id는 1부터)"""
+    results = await asyncio.gather(*(_fetch_google_news(q) for q in MARKET_NEWS_QUERIES), return_exceptions=True)
+    cutoff = dt.datetime.now(KST).timestamp() - hours * 3600
+    seen, merged = set(), []
+    for res in results:
+        if isinstance(res, Exception):
+            print(f"⚠️ 시장 뉴스 수집 실패: {res}")
+            continue
+        for a in res:
+            key = re.sub(r"\s+", "", a["title"])[:40]
+            if a["_ts"] >= cutoff and key not in seen:
+                seen.add(key)
+                merged.append(a)
+    merged.sort(key=lambda a: a["_ts"], reverse=True)
+    return [{"id": i + 1, **{k: v for k, v in a.items() if k != "_ts"}} for i, a in enumerate(merged[:limit])]
+
+
+async def pick_today_stocks(articles: list, n: int = 8) -> dict:
+    """뉴스 제목 목록을 근거로 오늘 주목할 종목 후보를 고릅니다.
+    반드시 기사 번호를 근거로 달게 해서, 화면에서 '어느 뉴스 때문인지'를 보여줄 수 있게 합니다.
+    (실존 확인·근거 번호 검증은 호출하는 쪽에서 수행)"""
+    headlines = "\n".join(
+        f"[{a['id']}] ({a.get('source') or '출처 미상'}, {a.get('published_at') or '시간 미상'}) {a['title']}"
+        for a in articles
+    )
+    system = ("당신은 뉴스 흐름을 읽어 주목할 종목을 정리하는 한국어 증시 애널리스트입니다. "
+              "주어진 기사 제목에 근거한 내용만 쓰고, 기사에 없는 숫자·사실을 지어내지 마세요. "
+              "확정적인 표현(반드시 오른다, 확실하다 등)은 쓰지 마세요. 유효한 JSON만 출력하세요.")
+    user = f"""최근 48시간 증시 뉴스 제목 ({len(articles)}건):
+{headlines}
+
+위 뉴스에서 주가에 긍정적인 재료가 있는 종목 {n}개를 골라 주세요.
+- KRX(코스피·코스닥) 또는 미국 증시에 실제 상장된 종목만. 뉴스에 직접 나오거나 뉴스 내용과 분명히 연결되는 종목만 고르세요.
+- 한국 종목 company_name: KRX 정확한 종목명만 (예: "한미반도체"). 미국 종목: "한글명(영문 정식 회사명, 티커)" (예: "엔비디아(NVIDIA Corporation, NVDA)").
+- reason: 왜 주목하는지 한 문장, 40자 이내.
+- evidence: 근거 1~3개. 각 근거는 article_ids(위 대괄호 번호, 반드시 목록에 있는 번호)와 why(그 기사가 왜 주가에 긍정적인 재료인지 80자 이내).
+- 목표가 하향·급락·매도 의견·적자·손실처럼 부정적인 기사는 절대 긍정 근거로 쓰지 마세요. 제목에 '하향'이 있으면 '상향'으로 바꿔 읽지 마세요.
+- risk: 이 판단이 틀릴 수 있는 이유나 주의할 점 한 문장, 50자 이내.
+- theme: 2~6자 테마 (예: 반도체, 원전, 2차전지).
+- market_summary: 오늘 뉴스 전체 흐름 요약 2문장.
+
+반환 형식:
+{{"market_summary": "...", "picks": [{{"company_name": "...", "theme": "...", "reason": "...", "evidence": [{{"article_ids": [1, 3], "why": "..."}}], "risk": "..."}}]}}"""
+    data = parse_json_text(await call_groq(system, user, max_tokens=3500, temperature=0.2))
+    if not isinstance(data, dict):
+        raise ValueError("AI 응답 형식이 올바르지 않습니다.")
+    picks = [p for p in data.get("picks", []) if isinstance(p, dict) and p.get("company_name")]
+    return {"market_summary": data.get("market_summary"), "picks": picks}

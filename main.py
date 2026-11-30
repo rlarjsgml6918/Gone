@@ -5,7 +5,7 @@ import json
 import time
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from news_ai_vibe import (get_news_titles, analyze_trends_with_ai,
+from news_ai_vibe import (get_news_titles, analyze_trends_with_ai, get_market_news, pick_today_stocks,
                           get_stock_news, summarize_stock_news, recommend_related_stocks)
 from contextlib import asynccontextmanager
 from chart_signals import SIGNAL_INFO
@@ -318,7 +318,8 @@ async def _market_part(key: str, func, ttl: int = TTL_MARKET):
         if hit is not None:
             return hit
         try:
-            data = await asyncio.to_thread(func)
+            # 동기 함수는 스레드에서, async 함수는 그대로 실행
+            data = await func() if asyncio.iscoroutinefunction(func) else await asyncio.to_thread(func)
             part = {"data": data, "stale": False, "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")}
             _market_last_good[key] = part
             return detail_cache.set(("market", key), part, ttl)
@@ -375,4 +376,72 @@ async def congress_trades_api():
     """최근 30일 하원 PTR 공시 중 최신 15건의 거래 내역 + 여러 의원이 거래한 종목"""
     part = await _market_part("congress", get_congress_trades, ttl=TTL_CONGRESS)
     return {**(part.get("data") or {}), "updated_at": part.get("updated_at"), "stale": part.get("stale"),
+            **({"error": part["error"]} if part.get("error") else {})}
+
+
+# ──────────────────────────────────────────────────────────────
+# 홈 화면: 오늘의 AI 추천 종목
+# ──────────────────────────────────────────────────────────────
+TTL_TODAY = 3600      # 1시간 (AI 호출 비용·시간을 아끼고, 뉴스 흐름은 1시간 단위면 충분)
+TODAY_MAX_PICKS = 6
+# AI가 부정적인 기사를 긍정 근거로 잘못 읽는 경우가 있어(예: '목표가 하향'을 '상향'으로),
+# 제목에 이런 말이 있는 기사는 근거에서 제외
+NEGATIVE_HEADLINE_WORDS = ("하향", "급락", "폭락", "매도의견", "매도 의견", "적자전환", "적자 전환", "손실")
+
+
+async def build_today_picks() -> dict:
+    """시장 뉴스 수집 → AI가 근거 기사 번호와 함께 후보 선정 → 실존·근거 검증 → 주가·차트 신호 첨부"""
+    articles = await get_market_news()
+    if not articles:
+        raise RuntimeError("최근 시장 뉴스를 가져오지 못했습니다.")
+    ai = await pick_today_stocks(articles)
+    by_id = {a["id"]: a for a in articles}
+
+    candidates = ai["picks"]
+    prices = await asyncio.gather(
+        *(asyncio.to_thread(get_stock_price, c["company_name"]) for c in candidates), return_exceptions=True)
+
+    picks, seen = [], set()
+    for cand, p in zip(candidates, prices):
+        # ① 실제 상장 종목인지 (주가 조회 성공)
+        if isinstance(p, Exception) or p.get("current_price") is None or p.get("ticker") in seen:
+            print(f"🙈 오늘의 추천 제외(실존 확인 불가): {cand.get('company_name')}")
+            continue
+        # ② 근거 기사 번호가 실제 목록에 있는지 — 없는 번호는 버리고, 근거가 하나도 없으면 제외
+        evidence = []
+        for ev in cand.get("evidence") or []:
+            ids = [i for i in (ev.get("article_ids") or []) if isinstance(i, int) and i in by_id
+                   and not any(w in by_id[i]["title"] for w in NEGATIVE_HEADLINE_WORDS)]
+            if ids and ev.get("why"):
+                evidence.append({"why": ev["why"], "articles": [
+                    {k: by_id[i].get(k) for k in ("id", "title", "source", "published_at", "url")} for i in ids]})
+        if not evidence:
+            print(f"🙈 오늘의 추천 제외(근거 기사 없음): {cand.get('company_name')}")
+            continue
+        seen.add(p["ticker"])
+        picks.append({
+            "display_name": p["company_name"], "ticker": p["ticker"], "market": p["market"],
+            "price_text": p["price_text"], "change_rate": p["change_rate"], "change_text": p["change_text"],
+            "theme": cand.get("theme"), "reason": cand.get("reason"), "risk": cand.get("risk"),
+            "evidence": evidence,
+        })
+        if len(picks) == TODAY_MAX_PICKS:
+            break
+
+    if not picks:
+        raise RuntimeError("검증을 통과한 추천 종목이 없습니다.")
+    await attach_chart_signals([{"stocks": picks}])
+    return {
+        "market_summary": ai.get("market_summary"),
+        "news_count": len(articles),
+        "generated_at": time.strftime("%Y-%m-%d %H:%M"),
+        "picks": picks,
+    }
+
+
+@app.get("/api/today-picks")
+async def today_picks():
+    """홈 화면 '오늘의 AI 추천 종목' (1시간 캐시, 실패 시 마지막 결과를 stale로 표시)"""
+    part = await _market_part("today_picks", build_today_picks, ttl=TTL_TODAY)
+    return {**(part.get("data") or {}), "stale": part.get("stale"),
             **({"error": part["error"]} if part.get("error") else {})}
