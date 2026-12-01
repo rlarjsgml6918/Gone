@@ -29,67 +29,33 @@ const BADGE = {
   holiday: 'bg-slate-100 text-slate-700 border-slate-200',
 };
 
-function MarketCard({ m, now }) {
+function MarketChip({ m, now }) {
   const left = new Date(m.target_at).getTime() - now;
   const s = m.session;
   const isOpen = m.status === 'open';
-  const openAt = new Date(s.open_at).getTime();
-  const closeAt = new Date(s.close_at).getTime();
-  const progress = isOpen ? Math.min(100, Math.max(0, ((now - openAt) / (closeAt - openAt)) * 100)) : null;
+  const flag = m.market === 'KR' ? '🇰🇷' : '🇺🇸';
+  const what = m.target_kind === 'close' ? '마감까지' : '개장까지';
+  // 자세한 정규장 시간·주의사항은 마우스를 올리면 보이는 설명으로
+  const notes = [
+    `${s.is_today ? '오늘 정규장' : `다음 개장 ${s.day_label}`} ${s.open_local}–${s.close_local}${m.market === 'US' ? ` (${s.tz_label})` : ''}`,
+    m.market === 'US' ? `한국 시간 ${s.kst_day_label} ${s.open_kst} – 다음 날 ${s.close_kst}` : null,
+    s.early_close ? `${s.early_close}: 13:00 조기 폐장` : null,
+    s.late_open ? '새해 첫 거래일: 10:00 개장' : null,
+    m.live_mismatch ? `실시간 확인 결과(${m.live_status})가 일정과 달라요` : null,
+  ].filter(Boolean).join('\n');
+  const warn = s.early_close || s.late_open || m.live_mismatch;
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-4 min-w-0">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-bold text-slate-900">
-            <span aria-hidden="true">{m.market === 'KR' ? '🇰🇷 ' : '🇺🇸 '}</span>{m.name}
-          </p>
-          <p className="text-xs text-slate-500">{m.sub}</p>
-        </div>
-        <span className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${BADGE[m.status] || BADGE.closed}`}>
-          {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
-          {m.label}
-        </span>
-      </div>
-
-      {/* role=timer: 화면 낭독기가 매초 읽지 않도록(aria-live off가 기본) */}
-      <div className="mt-3" role="timer" aria-label={`${m.name} ${m.target_kind === 'close' ? '장 마감' : '장 시작'}까지 ${formatLeft(left)}`}>
-        <p className="text-xs text-slate-500">{m.target_kind === 'close' ? '장 마감까지' : '장 시작까지'}</p>
-        <p className={`text-2xl font-extrabold tabular-nums ${isOpen ? 'text-emerald-700' : 'text-slate-900'}`}>{formatLeft(left)}</p>
-      </div>
-
-      {isOpen && (
-        <div className="mt-2">
-          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} />
-          </div>
-          <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">오늘 장 {Math.floor(progress)}% 진행</p>
-        </div>
-      )}
-
-      <dl className="mt-3 space-y-0.5 text-xs text-slate-600 tabular-nums">
-        <div className="flex flex-wrap gap-x-1.5">
-          <dt className="text-slate-500">{s.is_today ? '오늘 정규장' : `다음 개장 ${s.day_label}`}</dt>
-          <dd className="font-semibold text-slate-800">{s.open_local}–{s.close_local}</dd>
-          {m.market === 'US' && <dd className="text-slate-500">({s.tz_label})</dd>}
-        </div>
-        {m.market === 'US' && (
-          <div className="flex flex-wrap gap-x-1.5">
-            <dt className="text-slate-500">한국 시간</dt>
-            <dd className="font-semibold text-slate-800">{s.kst_day_label} {s.open_kst} – 다음 날 {s.close_kst}</dd>
-          </div>
-        )}
-      </dl>
-      <ul className="mt-1 space-y-0.5 text-xs">
-        {m.market === 'US' && <li className="text-slate-500">프리마켓 04:00~ · 애프터마켓 ~20:00 (뉴욕 시간)</li>}
-        {s.early_close && <li className="font-semibold text-amber-700">⚠ {s.early_close}: 13:00 조기 폐장</li>}
-        {s.late_open && <li className="font-semibold text-amber-700">⚠ 새해 첫 거래일: 10:00 개장</li>}
-        {m.live_mismatch && (
-          <li className="font-semibold text-amber-700">
-            ⚠ 실시간 확인 결과({m.live_status})가 일정과 달라요. 임시 휴장이거나 데이터가 늦을 수 있어요.
-          </li>
-        )}
-      </ul>
+    <li title={notes} role="timer" aria-label={`${m.name} ${m.label}, ${what} ${formatLeft(left)}. ${notes}`}
+        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs">
+      <span aria-hidden="true">{flag}</span>
+      <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 font-bold ${BADGE[m.status] || BADGE.closed}`}>
+        {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
+        {m.label}
+      </span>
+      <span className="text-slate-500">{what}</span>
+      <span className={`font-bold tabular-nums ${isOpen ? 'text-emerald-700' : 'text-slate-800'}`}>{formatLeft(left)}</span>
+      {warn && <span className="text-amber-700" aria-hidden="true">⚠</span>}
     </li>
   );
 }
@@ -136,25 +102,20 @@ export function MarketClock() {
 
   const nowDate = new Date(now);
   return (
-    <section aria-label="증시 개장 시간" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {/* 현재 시각 */}
-      <div className="rounded-xl bg-slate-900 p-4 text-white min-w-0 sm:col-span-2 lg:col-span-1">
-        <p className="text-xs text-slate-300">지금 (한국 시간)</p>
-        <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">{kstTime.format(nowDate)}</p>
-        <p className="text-sm text-slate-300">{kstDate.format(nowDate)}</p>
-        <p className="mt-2 text-xs text-slate-300 tabular-nums">뉴욕 {nyTime.format(nowDate)}</p>
-      </div>
-
+    <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <p className="inline-flex items-baseline gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs text-white tabular-nums">
+        <span aria-hidden="true">🕐</span>
+        <span className="font-bold">{kstTime.format(nowDate)}</span>
+        <span className="text-slate-300">{kstDate.format(nowDate)} · 뉴욕 {nyTime.format(nowDate)}</span>
+      </p>
       {data?.markets ? (
         <ul className="contents">
-          {data.markets.map((m) => <MarketCard key={m.market} m={m} now={now} />)}
+          {data.markets.map((m) => <MarketChip key={m.market} m={m} now={now} />)}
         </ul>
       ) : error ? (
-        <p role="alert" className="sm:col-span-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          장 시간 정보를 불러오지 못했어요. 백엔드 서버가 켜져 있는지 확인해 주세요.
-        </p>
+        <p role="alert" className="text-xs text-slate-600">장 시간 정보를 불러오지 못했어요.</p>
       ) : (
-        [0, 1].map((i) => <div key={i} className="h-40 rounded-xl bg-slate-100 animate-pulse" aria-hidden="true" />)
+        <span className="h-6 w-56 rounded-full bg-slate-100 animate-pulse" aria-hidden="true" />
       )}
     </section>
   );

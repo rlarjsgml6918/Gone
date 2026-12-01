@@ -255,6 +255,51 @@ async def _ai_explain(name: str, events: list, track: dict, current: list) -> di
     return data if isinstance(data, dict) else {}
 
 
+def compute_outlook(news_verdict: str, cur_pos: int, cur_neg: int, active_signals: list, signal_track: dict) -> dict:
+    """종합 분석의 '긍정/중립/부정' 점수. 전부 코드로 계산 (AI 판단 없음).
+    +2/-2 호재 기사 뒤 성적 (평소보다 잘/덜 올랐나), +1/-1 지금 뉴스 호재·악재 우세,
+    +1/-1 지금 떠 있는 차트 신호의 이 종목 과거 성적. 하나라도 '나쁨'이 있으면 긍정이 될 수 없음"""
+    score, reasons, bad = 0, [], False
+    if news_verdict == "better":
+        score += 2; reasons.append("호재 기사 뒤 평소보다 잘 올랐어요")
+    elif news_verdict == "worse":
+        score -= 2; bad = True; reasons.append("호재 기사가 나와도 평소보다 덜 올랐어요")
+    if cur_pos > cur_neg:
+        score += 1; reasons.append(f"지금 뉴스는 호재 표현이 더 많아요 ({cur_pos}:{cur_neg})")
+    elif cur_neg > cur_pos:
+        score -= 1; bad = True; reasons.append(f"지금 뉴스는 악재 표현이 더 많아요 ({cur_neg}:{cur_pos})")
+    for k in active_signals:
+        v = (signal_track.get(k) or {}).get("verdict", {}).get("verdict")
+        label = (signal_track.get(k) or {}).get("label", k)
+        if v == "better":
+            score += 1; reasons.append(f"지금 뜬 '{label}' 신호가 이 종목에서 잘 맞았어요")
+        elif v == "worse":
+            score -= 1; bad = True; reasons.append(f"지금 뜬 '{label}' 신호가 이 종목에서는 잘 안 맞았어요")
+    positive = score >= 1 and not bad
+    label = "긍정" if positive else ("부정" if score < 0 or bad else "중립")
+    return {"score": score, "label": label, "positive": positive, "reasons": reasons}
+
+
+def _active_signals(series: list) -> list:
+    closes = [c for _, c in series]
+    return find_setups(closes)[0] if len(closes) >= 30 else []
+
+
+async def quick_outlook(target: dict) -> dict:
+    """홈 추천 거르기용 가벼운 판정 (AI 호출 없음). 종합 분석 화면과 같은 compute_outlook을 씀"""
+    series, _ = await asyncio.to_thread(load_history, target)
+    if len(series) < 80:
+        raise RuntimeError("주가 기록이 부족해요.")
+    track, current, signals = await asyncio.gather(
+        news_track_record(target["ko_name"], series),
+        get_stock_news(target["ko_name"], target["code"], count=10),
+        asyncio.to_thread(signal_track_record, series),
+    )
+    tones = [classify_headline(a["title"]) for a in current]
+    return compute_outlook(track["verdict"]["verdict"], tones.count("positive"), tones.count("negative"),
+                           _active_signals(series), signals)
+
+
 async def build_stock_analysis(target: dict) -> dict:
     name = target["ko_name"]
     series, other = await asyncio.to_thread(load_history, target)
@@ -291,7 +336,11 @@ async def build_stock_analysis(target: dict) -> dict:
 
     pr = await asyncio.to_thread(price_range, series)
     signals = await asyncio.to_thread(signal_track_record, series)
+    cur_pos = sum(1 for c in current if c["tone"] == "positive")
+    cur_neg = sum(1 for c in current if c["tone"] == "negative")
+    outlook = compute_outlook(track["verdict"]["verdict"], cur_pos, cur_neg, _active_signals(series), signals)
     return {
+        "outlook": outlook,
         "name": target["display_name"], "market": target["market"],
         "generated_at": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
         "data_from": series[0][0].isoformat(), "data_to": series[-1][0].isoformat(),

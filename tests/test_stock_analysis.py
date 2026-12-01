@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from stock_analysis import (baseline_returns, classify_headline, compare_to_baseline, detect_events,  # noqa: E402
+from stock_analysis import (baseline_returns, classify_headline, compare_to_baseline, compute_outlook, detect_events,  # noqa: E402
                             forward_return, price_range, signal_track_record, summarize_returns)
 
 D0 = dt.date(2026, 1, 1)
@@ -93,6 +93,35 @@ class RangeAndSignalTest(unittest.TestCase):
         self.assertIn("breakout_20d", rec)
         self.assertEqual(rec["breakout_20d"]["label"], "20일 신고가 돌파")
         self.assertEqual(rec["breakout_20d"]["up_ratio"], 100.0)
+
+
+class OutlookTest(unittest.TestCase):
+    SIG = {"breakout_20d": {"label": "20일 신고가 돌파", "verdict": {"verdict": "better"}},
+           "oversold": {"label": "과매도", "verdict": {"verdict": "worse"}}}
+
+    def test_better_news_record_is_positive(self):
+        o = compute_outlook("better", 0, 0, [], {})
+        self.assertTrue(o["positive"])
+        self.assertEqual(o["score"], 2)
+
+    def test_same_record_needs_other_good_evidence(self):
+        self.assertFalse(compute_outlook("same", 0, 0, [], {})["positive"])           # 아무 근거 없음 → 중립
+        self.assertTrue(compute_outlook("same", 3, 1, [], {})["positive"])            # 지금 뉴스가 호재 우세 → 긍정
+
+    def test_any_bad_evidence_blocks_positive(self):
+        o = compute_outlook("better", 5, 0, ["oversold"], self.SIG)                   # 점수는 높아도 나쁜 신호가 하나 있으면 탈락
+        self.assertFalse(o["positive"])
+        self.assertEqual(o["label"], "부정")
+        self.assertFalse(compute_outlook("worse", 5, 0, [], {})["positive"])           # 호재가 안 먹힌 종목
+        self.assertFalse(compute_outlook("better", 0, 3, [], {})["positive"])          # 지금 악재 우세
+
+    def test_active_signal_with_good_record_adds_score(self):
+        o = compute_outlook("same", 1, 1, ["breakout_20d"], self.SIG)
+        self.assertEqual(o["score"], 1)
+        self.assertTrue(o["positive"])
+
+    def test_few_samples_is_neutral(self):
+        self.assertEqual(compute_outlook("few", 0, 0, [], {})["label"], "중립")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import { NewsSummary, ArticleList } from './NewsSection';
 import { SkeletonBlock } from './Skeleton';
 import { ChartSignals } from './ChartSignals';
 import { StockAnalysis } from './StockAnalysis';
+import { StarButton } from '../StarButton';
 
 const PERIODS = [
   ['1d', '1일'], ['5d', '5일'], ['1m', '1개월'], ['6m', '6개월'], ['ytd', 'YTD'], ['1y', '1년'],
@@ -141,6 +142,7 @@ export function StockDetailModal({ stock, onClose }) {
               {koName}
               {enName && <span className="ml-1.5 text-sm sm:text-base font-semibold text-slate-500">({enName})</span>}
             </h2>
+            {m?.ticker && <StarButton item={{ ticker: m.ticker, name: koName, market: m.market }} />}
             <button
               type="button"
               onClick={onClose}

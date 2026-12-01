@@ -2,12 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { fetchMarketOverview } from '../api';
 import { MarketHeatmap } from './MarketHeatmap';
 import { ExchangeRateWidget } from './ExchangeRateWidget';
-import { CongressTradesWidget } from './CongressTradesWidget';
 
 const REFRESH_MS = 2 * 60 * 1000; // 2분마다 갱신 (서버 캐시는 4분, 탭이 보일 때만)
 
 /** 메인 화면 대시보드: 증시 섹터 히트맵 + 실시간 환율 */
-export function MarketDashboard({ onSelectStock }) {
+export function MarketDashboard() {
   const [state, setState] = useState({ data: null, loading: true, error: null });
 
   useEffect(() => {
@@ -51,8 +50,6 @@ export function MarketDashboard({ onSelectStock }) {
         updatedAt={data?.updated_at?.exchange_rates}
       />
     </section>
-    {/* 의원 거래는 별도 API라 위 위젯 로딩을 늦추지 않음. 티커를 누르면 종목 상세가 열림 */}
-    <CongressTradesWidget onSelectStock={onSelectStock} />
     </div>
   );
 }

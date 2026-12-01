@@ -52,3 +52,58 @@ export function fetchStockAnalysis({ ticker, name }, signal) {
 export function fetchStockDetail({ ticker, name, period = '1m', include = 'all' }, signal) {
   return getJson('/api/stock/detail', { ticker, name, period, include }, signal);
 }
+
+/** 포털 화면: 시장 뉴스 (호재·악재 표현 표시 포함) */
+export function fetchNews(signal) {
+  return getJson('/api/news', {}, signal);
+}
+
+/** 관심목록·알림용 현재가: tickers는 '005930,NVDA' 형태 */
+export function fetchQuotes(tickers, signal) {
+  return getJson('/api/quotes', { tickers }, signal);
+}
+
+/** 종목 이름·티커 → { ticker, name, market } */
+export function resolveStock(q, signal) {
+  return getJson('/api/stock/resolve', { q }, signal);
+}
+
+export function fetchEducationTopics(signal) {
+  return getJson('/api/education/topics', {}, signal);
+}
+
+export function fetchLesson(topic, signal) {
+  return getJson('/api/education/lesson', { topic }, signal);
+}
+
+export function fetchCalendar({ year, month }, signal) {
+  return getJson('/api/calendar', { year, month }, signal);
+}
+
+/** 시장 탭: 실시간 순위. sort=value|volume|up|down|cap, market=ALL|KR|US */
+export function fetchRank({ sort, market, etf }, signal) {
+  return getJson('/api/rank', { sort, market, etf: etf ? 'true' : 'false', limit: 50 }, signal);
+}
+
+/** 지금 뜨는 업종/테마 (kind=industry|theme) */
+export function fetchGroups(kind, signal) {
+  return getJson('/api/market/groups', { kind }, signal);
+}
+
+/** 외국인·기관 순매수 (직전 거래일 확정) */
+export function fetchFlows(signal) {
+  return getJson('/api/market/flows', {}, signal);
+}
+
+/** 마우스를 올렸을 때 보여 줄 일봉 */
+export function fetchMiniChart(ticker, signal) {
+  return getJson('/api/chart/mini', { ticker, days: 90 }, signal);
+}
+
+export function fetchScreens(signal) {
+  return getJson('/api/screens', {}, signal);
+}
+
+export function fetchScreen(id, signal) {
+  return getJson(`/api/screens/${encodeURIComponent(id)}`, {}, signal);
+}

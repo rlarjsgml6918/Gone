@@ -19,7 +19,8 @@ from stock_price import (enrich_categories_with_price, get_stock_price, resolve_
 async def lifespan(_app):
     # 서버가 뜨자마자 메인 대시보드 데이터를 미리 계산해 두어 첫 화면을 빠르게
     tasks = [asyncio.create_task(market_overview()), asyncio.create_task(congress_trades_api()),
-             asyncio.create_task(famous_investors_api())]
+             asyncio.create_task(famous_investors_api()), asyncio.create_task(screen_result_api("small-growth")),
+             asyncio.create_task(flows_api())]   # 주식 카테고리 대상 종목 지표와 수급도 미리 계산
     yield
     for task in tasks:
         task.cancel()
@@ -395,7 +396,8 @@ async def congress_trades_api():
 # 홈 화면: 오늘의 AI 추천 종목
 # ──────────────────────────────────────────────────────────────
 TTL_TODAY = 3600      # 1시간 (AI 호출 비용·시간을 아끼고, 뉴스 흐름은 1시간 단위면 충분)
-TODAY_MAX_PICKS = 6
+TODAY_MAX_PICKS = 6        # 화면에 보여줄 최대 개수 (종합 분석 통과 종목 중)
+TODAY_CANDIDATE_MAX = 10   # 종합 분석으로 거르기 전 후보 최대 개수
 # AI가 부정적인 기사를 긍정 근거로 잘못 읽는 경우가 있어(예: '목표가 하향'을 '상향'으로),
 # 제목에 이런 말이 있는 기사는 근거에서 제외
 NEGATIVE_HEADLINE_WORDS = ("하향", "급락", "폭락", "매도의견", "매도 의견", "적자전환", "적자 전환", "손실")
@@ -406,7 +408,7 @@ async def build_today_picks() -> dict:
     articles = await get_market_news()
     if not articles:
         raise RuntimeError("최근 시장 뉴스를 가져오지 못했습니다.")
-    ai = await pick_today_stocks(articles)
+    ai = await pick_today_stocks(articles, n=12)   # 종합 분석으로 거르고 남길 것이라 넉넉히 받음
     by_id = {a["id"]: a for a in articles}
 
     candidates = ai["picks"]
@@ -438,11 +440,18 @@ async def build_today_picks() -> dict:
             "current_price": p["current_price"],
             "evidence": evidence,
         })
-        if len(picks) == TODAY_MAX_PICKS:
+        if len(picks) == TODAY_CANDIDATE_MAX:
             break
 
     if not picks:
         raise RuntimeError("검증을 통과한 추천 종목이 없습니다.")
+
+    # ③ 종합 분석(호재 뉴스 성적·지금 뉴스·차트 신호 성적)이 긍정인 종목만 남김 — 점수 높은 순
+    total = len(picks)
+    picks = await filter_by_outlook(picks)
+    if not picks:
+        raise RuntimeError(f"뉴스로 고른 {total}개 종목이 모두 종합 분석 기준(긍정)을 통과하지 못했어요.")
+    picks = picks[:TODAY_MAX_PICKS]
     await attach_chart_signals([{"stocks": picks}])
     fx = await usd_krw_rate()
     for p in picks:   # 화면의 가격대 필터용 (원화 기준 1주 가격)
@@ -450,9 +459,38 @@ async def build_today_picks() -> dict:
     return {
         "market_summary": ai.get("market_summary"),
         "news_count": len(articles),
+        "screened_from": total,
         "generated_at": time.strftime("%Y-%m-%d %H:%M"),
         "picks": picks,
     }
+
+
+async def filter_by_outlook(picks: list) -> list:
+    """각 추천 종목에 종합 분석 판정(outlook)을 붙이고, 긍정인 것만 점수 높은 순으로 돌려줌.
+    판정을 못 만든 종목(기록 부족·조회 실패)은 확인할 수 없으니 제외. 종목별 24시간 캐시"""
+    sem = asyncio.Semaphore(3)   # 구글 뉴스·야후를 한꺼번에 너무 많이 두드리지 않게
+
+    async def one(p):
+        key = ("outlook", p["ticker"])
+        hit = detail_cache.get(key)
+        if hit is not None:
+            return hit
+        async with sem:
+            target = await asyncio.to_thread(resolve_detail_target, p["ticker"], p["display_name"])
+            if target is None:
+                raise RuntimeError("종목 정보를 찾지 못했어요.")
+            return detail_cache.set(key, await quick_outlook(target), TTL_ANALYSIS)
+
+    results = await asyncio.gather(*(one(p) for p in picks), return_exceptions=True)
+    kept = []
+    for p, o in zip(picks, results):
+        if isinstance(o, Exception):
+            print(f"🙈 오늘의 추천 제외(종합 분석 불가): {p['display_name']} — {o}")
+        elif not o["positive"]:
+            print(f"🙈 오늘의 추천 제외(종합 분석 {o['label']}, {o['score']}점): {p['display_name']} — {'; '.join(o['reasons']) or '긍정 근거 없음'}")
+        else:
+            kept.append({**p, "outlook": o})
+    return sorted(kept, key=lambda p: -p["outlook"]["score"])
 
 
 @app.get("/api/today-picks")
@@ -531,7 +569,7 @@ async def build_kr_candidates(keyword: str, news_items: list, band=(None, None))
 # ──────────────────────────────────────────────────────────────
 # 종목 'AI 종합 분석' (stock_analysis.py) — 버튼을 눌렀을 때만, 하루 캐시
 # ──────────────────────────────────────────────────────────────
-from stock_analysis import build_stock_analysis
+from stock_analysis import build_stock_analysis, quick_outlook
 
 TTL_ANALYSIS = 24 * 3600
 _analysis_locks = {}
@@ -624,3 +662,215 @@ def apply_price_band(categories: list, lo, hi, fx: float) -> list:
         if stocks:
             kept.append({**cat, "stocks": stocks})
     return kept
+
+
+# ──────────────────────────────────────────────────────────────
+# 포털 화면: 뉴스 · 시세 일괄 조회 · 종목 찾기 · AI 주식 교육 · 증시 캘린더 (portal.py)
+# ──────────────────────────────────────────────────────────────
+import datetime as _dt
+from fastapi import Query
+from news_ai_vibe import call_groq, parse_json_text
+from stock_analysis import classify_headline
+from stock_price import fetch_price
+from portal import EDU_BY_ID, LESSON_SYSTEM, calendar_month, clean_lesson, edu_topics, lesson_prompt, market_of
+
+TTL_NEWS = 600        # 뉴스 10분
+TTL_QUOTE = 45        # 관심목록·알림용 시세 45초
+TTL_LESSON = 7 * 24 * 3600
+QUOTE_MAX = 30
+
+
+@app.get("/api/news")
+async def news_api():
+    """최근 48시간 시장 뉴스 (호재·악재 표현 표시는 제목 속 단어로만 판단)"""
+    async def build():
+        arts = await get_market_news(limit=60, hours=48)
+        if not arts:
+            raise RuntimeError("뉴스를 가져오지 못했습니다.")
+        return [{**a, "tone": classify_headline(a["title"])} for a in arts]
+    part = await _market_part("news", build, ttl=TTL_NEWS)
+    return {"articles": part.get("data") or [], "updated_at": part.get("updated_at"), "stale": part.get("stale"),
+            **({"error": part["error"]} if part.get("error") else {})}
+
+
+@app.get("/api/quotes")
+async def quotes_api(tickers: str = ""):
+    """관심목록·알림용 현재가. tickers=005930,NVDA (최대 30개). 못 찾은 종목은 price=null"""
+    items = list(dict.fromkeys(t.strip().upper() for t in tickers.split(",") if t.strip()))[:QUOTE_MAX]
+
+    async def one(t):
+        mk = market_of(t)
+        if mk is None:
+            return t, {"price": None, "change_rate": None, "market": None}
+        q = await _cached(("quote", t), TTL_QUOTE, fetch_price, t, mk)
+        return t, {"price": q.get("current_price"), "change_rate": q.get("change_rate"), "market": mk}
+
+    return {"quotes": dict(await asyncio.gather(*(one(t) for t in items))),
+            "server_time": _dt.datetime.now(_dt.timezone.utc).isoformat()}
+
+
+@app.get("/api/stock/resolve")
+async def stock_resolve(q: str = ""):
+    """종목 이름·티커 → 확정된 종목 (관심목록·알림 추가용)"""
+    q = q.strip()
+    if not q or len(q) > 40:
+        return {"error": "종목 이름이나 티커를 입력해 주세요."}
+    key = ("target", q.upper() if market_of(q) else "", "" if market_of(q) else q)
+    target = detail_cache.get(key)
+    if target is None:
+        try:
+            target = await asyncio.to_thread(resolve_detail_target, q if market_of(q) else "", "" if market_of(q) else q)
+        except Exception:
+            target = None
+        if target is None:
+            return {"error": f"'{q}' 종목을 찾지 못했어요."}
+        detail_cache.set(key, target, TTL_TARGET)
+    return {"ticker": target["code"], "name": target["ko_name"], "market": target["market"]}
+
+
+@app.get("/api/education/topics")
+async def education_topics():
+    return edu_topics()
+
+
+_lesson_locks = {}
+
+
+@app.get("/api/education/lesson")
+async def education_lesson(topic: str = ""):
+    """AI 주식 교육 강의 (주제별 7일 캐시). 정해진 주제 목록에 있는 것만 만들어 줌"""
+    if topic not in EDU_BY_ID:
+        return {"error": "없는 교육 주제예요."}
+    key = ("lesson", topic)
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    async with _lesson_locks.setdefault(topic, asyncio.Lock()):
+        hit = detail_cache.get(key)
+        if hit is not None:
+            return hit
+        try:
+            raw = await call_groq(LESSON_SYSTEM, lesson_prompt(topic), max_tokens=2200, temperature=0.4, json_mode=True)
+            lesson = clean_lesson(parse_json_text(raw))
+        except Exception as e:
+            print(f"⚠️ 교육 강의 생성 실패({topic}): {e}")
+            lesson = None
+        if lesson is None:
+            return {"error": "강의를 만들지 못했어요. 잠시 후 다시 시도해 주세요."}
+        t = EDU_BY_ID[topic]
+        return detail_cache.set(key, {"id": topic, "title": t[2], "summary": t[3], **lesson,
+                                      "generated_at": time.strftime("%Y-%m-%d %H:%M")}, TTL_LESSON)
+
+
+@app.get("/api/calendar")
+async def calendar_api(year: int = Query(None), month: int = Query(None)):
+    """그 달의 한국·미국 증시 휴장일·조기 폐장·늦은 개장"""
+    today = _dt.date.today()
+    year, month = year or today.year, month or today.month
+    if not (2000 <= year <= 2100 and 1 <= month <= 12):
+        return {"error": "연도와 월을 확인해 주세요."}
+    return calendar_month(year, month)
+
+
+# ──────────────────────────────────────────────────────────────
+# 시장 탭: 실시간 순위 · 지금 뜨는 산업 · 외국인·기관 수급 · 미니 차트 (market_rank.py)
+#          주식 카테고리 (screener.py)
+# ──────────────────────────────────────────────────────────────
+from market_rank import SORTS as RANK_SORTS, MARKETS as RANK_MARKETS, candles as chart_candles, hot_groups, investor_flows, rank as rank_rows
+from screener import SCREEN_BY_ID, apply_screen, load_universe, screen_list
+
+TTL_RANK = 5            # 실시간 순위: 화면이 5초마다 물어보므로 서버도 5초 캐시
+TTL_GROUPS = 60
+TTL_FLOWS = 300         # 수급은 직전 거래일 확정치라 5분이면 충분
+TTL_CHART = 120
+TTL_UNIVERSE = 1800     # 주식 카테고리 대상(국내 전체 약 2,600종목) 지표: 30분
+
+
+@app.get("/api/rank")
+async def rank_api(sort: str = "value", market: str = "ALL", etf: bool = False, limit: int = 50):
+    """실시간 순위. sort: value(거래대금)|volume(거래량)|up(급상승)|down(급하락)|cap(시가총액), market: ALL|KR|US"""
+    if sort not in RANK_SORTS or market not in RANK_MARKETS:
+        return {"error": "sort 또는 market 값이 올바르지 않아요."}
+    limit = max(1, min(limit, 100))
+    fx = await usd_krw_rate()
+    try:
+        rows = await _cached(("rank", sort, market, etf), TTL_RANK, rank_rows, sort, market, etf, 100, fx)
+    except Exception as e:
+        print(f"⚠️ 순위 조회 실패: {e}")
+        return {"error": "순위를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
+    return {"items": rows[:limit], "server_time": _dt.datetime.now(_dt.timezone.utc).isoformat()}
+
+
+@app.get("/api/market/groups")
+async def groups_api(kind: str = "industry"):
+    """지금 뜨는 업종/테마 (등락률 순) + 대표 종목"""
+    if kind not in ("industry", "theme"):
+        return {"error": "kind는 industry 또는 theme이어야 해요."}
+    part = await _market_part(f"groups-{kind}", lambda: hot_groups(kind, 20), ttl=TTL_GROUPS)
+    return {"items": part.get("data") or [], "stale": part.get("stale"), **({"error": part["error"]} if part.get("error") else {})}
+
+
+@app.get("/api/market/flows")
+async def flows_api():
+    """거래대금 상위 종목의 외국인·기관 순매수 (직전 거래일 확정 기준)"""
+    part = await _market_part("flows", investor_flows, ttl=TTL_FLOWS)
+    return {**(part.get("data") or {"items": []}), "stale": part.get("stale"), **({"error": part["error"]} if part.get("error") else {})}
+
+
+@app.get("/api/chart/mini")
+async def mini_chart_api(ticker: str = "", days: int = 90):
+    """마우스를 올렸을 때 옆에 보여 줄 일봉 차트"""
+    from portal import market_of
+    ticker = ticker.strip().upper()
+    mk = market_of(ticker)
+    if mk is None:
+        return {"error": "티커를 확인해 주세요."}
+    days = max(20, min(days, 180))
+    try:
+        data = await _cached(("mini", ticker, days), TTL_CHART, chart_candles, ticker, mk, days)
+    except Exception as e:
+        print(f"⚠️ 미니 차트 실패({ticker}): {e}")
+        return {"error": "차트를 불러오지 못했어요."}
+    return {"ticker": ticker, "market": mk, "candles": data}
+
+
+@app.get("/api/screens")
+async def screens_api():
+    return {"screens": screen_list()}
+
+
+_universe = {"data": None, "at": 0.0, "updated_at": None, "task": None}
+_universe_lock = asyncio.Lock()
+
+
+async def _refresh_universe():
+    try:
+        data = await asyncio.to_thread(load_universe)
+        if data:
+            _universe.update(data=data, at=time.time(), updated_at=time.strftime("%Y-%m-%d %H:%M"))
+    except Exception as e:
+        print(f"⚠️ 주식 카테고리 지표 갱신 실패: {e}")
+
+
+async def get_universe():
+    """국내 전체 종목 지표. 처음 한 번만 기다리고(약 1분), 이후에는 이전 결과를 바로 주면서 30분마다 뒤에서 새로 모음"""
+    if _universe["data"] is not None:
+        expired = time.time() - _universe["at"] >= TTL_UNIVERSE
+        if expired and (_universe["task"] is None or _universe["task"].done()):
+            _universe["task"] = asyncio.create_task(_refresh_universe())
+        return _universe["data"]
+    async with _universe_lock:          # 처음에 여러 요청이 동시에 2,600종목을 모으지 않도록
+        if _universe["data"] is None:
+            await _refresh_universe()
+    return _universe["data"]
+
+
+@app.get("/api/screens/{screen_id}")
+async def screen_result_api(screen_id: str):
+    """주식 카테고리 결과. 대상은 코스피·코스닥 전체 일반 주식 (첫 호출은 지표를 모으느라 1분 정도 걸릴 수 있음)"""
+    if screen_id not in SCREEN_BY_ID:
+        return {"error": "없는 카테고리예요."}
+    universe = await get_universe()
+    if not universe:
+        return {"error": "종목 지표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
+    return {**apply_screen(universe, screen_id), "updated_at": _universe["updated_at"]}

@@ -1,0 +1,35 @@
+import { createStore } from './store';
+
+// 관심목록: [{ ticker, name, market }]
+const watch = createStore('gsv.watchlist', []);
+export const useWatchlist = watch.use;
+export const getWatchlist = watch.get;
+
+export function toggleWatch(item) {
+  const list = watch.get();
+  watch.set(list.some((w) => w.ticker === item.ticker)
+    ? list.filter((w) => w.ticker !== item.ticker)
+    : [...list, { ticker: item.ticker, name: item.name, market: item.market }]);
+}
+export const addWatch = (item) => {
+  if (!watch.get().some((w) => w.ticker === item.ticker)) toggleWatch(item);
+};
+
+// 가격 알림: [{ id, ticker, name, market, dir: 'above'|'below', price, createdAt, triggeredAt?, triggeredPrice?, seen? }]
+const alerts = createStore('gsv.alerts', []);
+export const useAlerts = alerts.use;
+export const getAlerts = alerts.get;
+export const setAlerts = alerts.set;
+
+export function addAlert({ ticker, name, market, dir, price }) {
+  alerts.set([...alerts.get(), { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, ticker, name, market, dir, price, createdAt: Date.now() }]);
+}
+export const removeAlert = (id) => alerts.set(alerts.get().filter((a) => a.id !== id));
+export const markAlertsSeen = () => {
+  if (alerts.get().some((a) => a.triggeredAt && !a.seen)) alerts.set(alerts.get().map((a) => (a.triggeredAt ? { ...a, seen: true } : a)));
+};
+
+// AI 주식교육: 읽은 주제 id 목록
+const edu = createStore('gsv.edu', []);
+export const useEduDone = edu.use;
+export const markEduDone = (id) => { if (!edu.get().includes(id)) edu.set([...edu.get(), id]); };

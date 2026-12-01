@@ -1,38 +1,52 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
+/** 헤더에 들어가는 작은 검색창. Ctrl+K(맥은 ⌘K)로 어디서든 바로 입력 가능 */
 export function SearchBar({ keyword, setKeyword, onSearch, isLoading }) {
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
-    <div className="max-w-2xl mx-auto mb-10">
-      <div className="flex shadow-lg rounded-2xl overflow-hidden border border-slate-200 bg-white p-2 transition-shadow focus-within:ring-2 focus-within:ring-blue-500">
-        <label htmlFor="keyword-input" className="sr-only">분석할 키워드</label>
-        <input
-          id="keyword-input"
-          name="keyword"
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && onSearch()}
-          placeholder="예: 자율주행, K뷰티, AI 안경…"
-          className="min-w-0 flex-1 px-3 sm:px-4 py-3 text-base sm:text-lg text-slate-800 placeholder-slate-500 focus:outline-none bg-transparent"
-        />
-        <button
-          onClick={onSearch}
-          disabled={isLoading}
-          aria-label={isLoading ? '분석 중' : undefined}
-          className="shrink-0 whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 sm:px-8 py-3 rounded-xl transition-colors shadow-md disabled:bg-blue-300 flex items-center justify-center sm:min-w-[120px]"
-        >
-          {isLoading ? (
-            <svg aria-hidden="true" className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-          ) : (
-            "분석 시작"
-          )}
-        </button>
-      </div>
-    </div>
+    <form
+      role="search"
+      onSubmit={(e) => { e.preventDefault(); onSearch(); }}
+      className="flex w-full items-center rounded-lg border border-slate-300 bg-white pl-3 pr-1 shadow-sm transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-200"
+    >
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" />
+      </svg>
+      <label htmlFor="keyword-input" className="sr-only">분석할 키워드</label>
+      <input
+        ref={inputRef}
+        id="keyword-input"
+        name="keyword"
+        type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        value={keyword}
+        onChange={(e) => setKeyword(e.target.value)}
+        placeholder="키워드 검색"
+        className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-slate-900 placeholder-slate-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+      />
+      <kbd className="mr-1 hidden shrink-0 rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 sm:inline" aria-hidden="true">Ctrl+K</kbd>
+      <button
+        type="submit"
+        disabled={isLoading}
+        aria-label={isLoading ? '분석 중' : undefined}
+        className="my-1 shrink-0 cursor-pointer rounded-md bg-blue-600 px-3 py-1 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:bg-blue-300"
+      >
+        {isLoading ? <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white align-middle" aria-hidden="true" /> : '분석'}
+      </button>
+    </form>
   );
 }

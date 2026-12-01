@@ -3,6 +3,7 @@ import { fetchTodayPicks } from '../api';
 import { changeTone, TONE_BADGE } from '../utils/format';
 import { SignalBadges } from './SignalBadges';
 import { inBand } from '../utils/priceBand';
+import { StarButton } from './StarButton';
 
 // '2026-11-30 09:12' → '11/30 09:12'
 const shortTime = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))} ${s.slice(11, 16)}` : '');
@@ -32,6 +33,7 @@ function PickCard({ pick, onSelectStock }) {
           <p className="text-xs text-slate-500 font-mono" translate="no">{pick.ticker}</p>
         </div>
         <div className="shrink-0 text-right">
+          <StarButton item={{ ticker: pick.ticker, name: pick.display_name, market: pick.market }} className="float-left -ml-8" />
           <p className="font-bold text-slate-900 tabular-nums">{pick.price_text}</p>
           <span className={`inline-block mt-0.5 rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums ${TONE_BADGE[tone]}`}>
             {pick.change_text}
@@ -41,6 +43,14 @@ function PickCard({ pick, onSelectStock }) {
 
       {pick.chart_signals?.signals?.length > 0 && (
         <div className="mt-2"><SignalBadges signals={pick.chart_signals.signals} /></div>
+      )}
+
+      {/* 종합 분석 판정: 상세 화면의 'AI 종합 분석'과 같은 계산 */}
+      {pick.outlook?.reasons?.length > 0 && (
+        <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 leading-relaxed">
+          <span className="font-bold">종합 분석 긍정 </span>
+          {pick.outlook.reasons.join(' · ')}
+        </p>
       )}
 
       {/* 간단한 이유 */}
@@ -144,18 +154,9 @@ export function TodayPicks({ onSelectStock, priceBand }) {
         )}
       </div>
 
-      {/* 유의사항: 항상 목록보다 먼저 보이게 */}
-      <div role="note" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 leading-relaxed">
-        <p className="font-bold">⚠️ 유의사항</p>
-        <p className="mt-0.5">
-          아래 종목은 AI가 최근 뉴스 제목을 읽고 고른 <b>참고용 추천일 뿐</b>이에요. 오를 거라고 <b>확신하지 마세요.</b>{' '}
-          뉴스는 이미 주가에 반영됐을 수 있고, AI가 기사를 잘못 해석할 수도 있어요. 투자 판단과 책임은 본인에게 있어요.
-        </p>
-      </div>
-
       {loading && (
         <div className="mt-4">
-          <p className="text-sm text-slate-600">AI가 최근 뉴스를 읽고 종목을 고르는 중이에요… 처음에는 10초 정도 걸려요.</p>
+          <p className="text-sm text-slate-600">AI가 최근 뉴스를 읽고 종목을 고르는 중이에요… 종목마다 과거 성적까지 확인하느라 처음에는 30초~1분 걸려요.</p>
           <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
             {[0, 1, 2].map((i) => <div key={i} className="h-44 rounded-xl bg-slate-100 animate-pulse" />)}
           </div>
@@ -191,7 +192,13 @@ export function TodayPicks({ onSelectStock, priceBand }) {
             </ul>
           )}
           <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
-            실제 상장 여부와 근거 기사를 확인한 종목만 보여줘요. 목표가 하향·급락 같은 부정적 기사는 근거에서 뺐어요. 1시간마다 새로 분석해요.
+            실제 상장 여부와 근거 기사를 확인한 뒤, 'AI 종합 분석'(호재 뉴스 뒤 과거 성적·지금 뉴스·차트 신호 성적)에서 나쁜 신호가 없는 종목만 보여줘요
+            {data.screened_from ? ` (뉴스로 고른 ${data.screened_from}개 중 ${data.picks.length}개 통과)` : ''}.
+            1시간마다 새로 분석해요.
+          </p>
+          {/* 유의사항: 눈에 크게 띄지 않게 맨 아래에 작게 */}
+          <p role="note" className="mt-1 text-[11px] text-slate-500 leading-relaxed">
+            ⚠️ 참고용 추천일 뿐이에요. 통과했다고 오른다는 뜻은 아니고, 뉴스는 이미 주가에 반영됐을 수 있고 AI가 기사를 잘못 해석할 수도 있어요. 투자 판단과 책임은 본인에게 있어요.
           </p>
         </>
       )}
