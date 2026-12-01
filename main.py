@@ -952,6 +952,7 @@ class OrderIn(BaseModel):
     ticker: str
     side: str       # buy | sell
     qty: int
+    name: str | None = None     # 화면이 이미 아는 종목 이름 (있으면 서버가 종목을 다시 조회하지 않아 빨라짐)
 
 
 async def _sim_quotes(tickers: list) -> dict:
@@ -1005,12 +1006,17 @@ async def sim_order(order: OrderIn):
         acct = sim.load_account()
         name = None
         if order.side == "buy":
-            target = await asyncio.to_thread(resolve_detail_target, ticker, "")
-            if target is None:
-                return {"error": "종목을 찾을 수 없어요."}
-            name, mk = target["ko_name"], target["market"]
-        price = (await asyncio.to_thread(fetch_price, ticker, mk)).get("current_price")
-        fx = await usd_krw_rate()
+            given = (order.name or "").strip()
+            if given and len(given) <= 40:
+                name = given                      # 이름은 화면에 보여 줄 표시일 뿐이라 그대로 씀 (시장은 티커로 판별)
+            else:
+                target = await asyncio.to_thread(resolve_detail_target, ticker, "")
+                if target is None:
+                    return {"error": "종목을 찾을 수 없어요."}
+                name, mk = target["ko_name"], target["market"]
+        # 현재가와 환율은 서로 기다릴 필요가 없어 동시에 가져옴
+        quote, fx = await asyncio.gather(asyncio.to_thread(fetch_price, ticker, mk), usd_krw_rate())
+        price = quote.get("current_price")
         try:
             if order.side == "buy":
                 trade = sim.buy(acct, ticker=ticker, name=name, market=mk, qty=order.qty, price=price, fx=fx)
@@ -1063,13 +1069,11 @@ async def _sim_news_summaries(items: list) -> dict:
     return detail_cache.set(key, out, TTL_SIM_SUMMARY) if out else {}
 
 
-@app.get("/api/sim/advice")
-async def sim_advice():
-    """보유 종목마다 최근 뉴스와 가격 흐름을 모아 '계속 들고 있을지' 점검한 의견 (규칙 기반 + 뉴스 요약).
-    연습용 참고 자료이며 투자 자문이 아님"""
+async def _sim_advice_items() -> list:
+    """보유 종목마다 최근 뉴스와 가격 흐름으로 점검한 의견 (규칙 기반, AI 호출 없음 — 뉴스·차트는 캐시)"""
     acct = sim.load_account()
     if not acct["positions"]:
-        return {"items": [], "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+        return []
     view, _ = await _sim_view(acct)
 
     async def one(p):
@@ -1090,11 +1094,21 @@ async def sim_advice():
                          for n, t in zip(news[:6], tones[:6])],
                 "news_counts": {"positive": tones.count("positive"), "negative": tones.count("negative"), "total": len(tones)}}
 
-    items = list(await asyncio.gather(*(one(p) for p in view["positions"])))
-    summaries = await _sim_news_summaries(items)
-    for it in items:
-        it["summary"] = summaries.get(it["ticker"])
-    return {"items": items, "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+    return list(await asyncio.gather(*(one(p) for p in view["positions"])))
+
+
+@app.get("/api/sim/advice")
+async def sim_advice():
+    """'계속 들고 있어도 될까?' 점검 의견과 최근 뉴스. AI 요약은 느릴 수 있어 따로 받음(/api/sim/advice/summary).
+    연습용 참고 자료이며 투자 자문이 아님"""
+    return {"items": await _sim_advice_items(), "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+@app.get("/api/sim/advice/summary")
+async def sim_advice_summary():
+    """보유 종목 뉴스의 AI 요약 ({티커: 요약}). 한도에 걸리거나 실패하면 빈 결과 — 화면은 요약 없이도 문제없음"""
+    items = await _sim_advice_items()
+    return {"summaries": await _sim_news_summaries(items) if items else {}}
 
 
 async def _cached_async(key, ttl, make):

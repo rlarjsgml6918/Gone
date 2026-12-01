@@ -137,8 +137,8 @@ export function fetchSimAccount(visit, signal) {
 }
 
 /** 시뮬레이터: 시장가 주문 (side: buy | sell) */
-export function placeSimOrder({ ticker, side, qty }) {
-  return postJson('/api/sim/order', { ticker, side, qty });
+export function placeSimOrder({ ticker, side, qty, name }) {
+  return postJson('/api/sim/order', { ticker, side, qty, name });
 }
 
 export function resetSimAccount() {
@@ -148,4 +148,9 @@ export function resetSimAccount() {
 /** 시뮬레이터: 보유 종목 점검 (뉴스 + 가격 흐름) */
 export function fetchSimAdvice(signal) {
   return getJson('/api/sim/advice', {}, signal);
+}
+
+/** 시뮬레이터: 보유 종목 뉴스의 AI 요약 (느릴 수 있어 점검 의견과 따로 받음) */
+export function fetchSimAdviceSummary(signal) {
+  return getJson('/api/sim/advice/summary', {}, signal);
 }

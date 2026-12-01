@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchQuotes, fetchSimAccount, fetchSimAdvice, placeSimOrder, resetSimAccount, resolveStock } from '../../api';
+import { fetchQuotes, fetchSimAccount, fetchSimAdvice, fetchSimAdviceSummary, placeSimOrder, resetSimAccount, resolveStock } from '../../api';
 import { useLivePoll } from '../../utils/useLivePoll';
 import { StarButton } from '../StarButton';
 import { PageHeader } from './PageHeader';
@@ -99,7 +99,7 @@ function OrderPanel({ account, draft, onDone }) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await placeSimOrder({ ticker: stock.ticker, side, qty: n });
+      const r = await placeSimOrder({ ticker: stock.ticker, side, qty: n, name: stock.name });
       const t = r.trade;
       setMsg({ ok: true, text: `${stock.name} ${t.qty}주를 ${native(t.price, t.market)}에 ${side === 'buy' ? '샀어요' : '팔았어요'}.${side === 'sell' ? ` 실현손익 ${signedWon(t.pnl_krw)}` : ''}` });
       onDone(r);
@@ -231,8 +231,11 @@ function Positions({ v, visit, onSelectStock, onTrade }) {
 
 function Advice({ tickersKey, onSelectStock }) {
   const [tick, setTick] = useState(0);
-  const { data, loading, error } = useLivePoll((signal) => fetchSimAdvice(signal), 0, [tickersKey, tick]);
+  // 점검 의견(규칙)과 뉴스는 바로, AI 요약은 느릴 수 있어 따로 받아서 나중에 채움. 주문 뒤 다시 불러오는 동안에도 이전 카드를 그대로 보여줌
+  const { data, loading, error } = useLivePoll((signal) => fetchSimAdvice(signal), 0, [tickersKey, tick], true);
+  const sum = useLivePoll((signal) => fetchSimAdviceSummary(signal), 0, [tickersKey, tick], true);
   const items = data?.items ?? [];
+  const summaries = sum.data?.summaries ?? {};
 
   return (
     <section aria-labelledby="adv-title" className="mt-6">
@@ -240,7 +243,7 @@ function Advice({ tickersKey, onSelectStock }) {
         <h3 id="adv-title" className="text-lg font-bold text-slate-900">보유 종목 점검 <span className="text-sm font-normal text-slate-500">계속 들고 있어도 될까?</span></h3>
         <button type="button" onClick={() => setTick((n) => n + 1)} disabled={loading}
                 className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-          {loading ? '뉴스 모으는 중…' : '다시 점검'}
+          {loading ? '갱신 중…' : '다시 점검'}
         </button>
       </div>
       <p className="mt-1 text-xs text-slate-500">종목마다 최근 뉴스와 가격 흐름을 모아서 정해진 규칙으로 점검한 참고 의견이에요. 정답이 아니고 투자 자문도 아니에요.</p>
@@ -264,7 +267,7 @@ function Advice({ tickersKey, onSelectStock }) {
                 <h4 className="text-xs font-bold text-slate-500">이렇게 판단했어요</h4>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-800">{it.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
                 {it.notes.map((n) => <p key={n} className="mt-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs leading-relaxed text-amber-900">💡 {n}</p>)}
-                {it.summary && <p className="mt-2 text-sm leading-relaxed text-slate-700"><b className="text-slate-900">뉴스 요약 </b>{it.summary}</p>}
+                {summaries[it.ticker] && <p className="mt-2 text-sm leading-relaxed text-slate-700"><b className="text-slate-900">뉴스 요약 </b>{summaries[it.ticker]}</p>}
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-500">최근 뉴스</h4>

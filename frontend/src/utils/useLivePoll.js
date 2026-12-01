@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
  * 일정 간격으로 fetcher를 다시 불러오는 훅 (탭이 보일 때만).
  * 키(deps)가 바뀌면 이전 요청을 취소하고 처음부터 다시 시작.
  * 갱신에 실패해도 이전 데이터는 그대로 두고 error만 알림.
+ * keepPrevious: 키가 바뀌어 새로 불러오는 동안에도 이전 데이터를 계속 보여줌 (loading은 true)
  */
-export function useLivePoll(fetcher, intervalMs, deps) {
+export function useLivePoll(fetcher, intervalMs, deps, keepPrevious = false) {
   const key = JSON.stringify(deps);
   const [state, setState] = useState({ key: null, data: null, error: null, at: null });
   const fetchRef = useRef(fetcher);
@@ -36,5 +37,5 @@ export function useLivePoll(fetcher, intervalMs, deps) {
 
   // 다른 조건(deps)으로 받은 이전 데이터는 보여주지 않음
   const fresh = state.key === key;
-  return { data: fresh ? state.data : null, loading: !fresh, error: fresh ? state.error : null, at: fresh ? state.at : null };
+  return { data: fresh || keepPrevious ? state.data : null, loading: !fresh, error: fresh ? state.error : null, at: fresh ? state.at : null };
 }
