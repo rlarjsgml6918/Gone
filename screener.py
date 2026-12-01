@@ -265,3 +265,98 @@ def apply_screen(universe: list, screen_id: str) -> dict:
               **{k: u.get(k) for k in ITEM_KEYS}} for u in hits]
     return {"id": s["id"], "title": s["title"], "desc": s["desc"], "filters": s["filters"], "columns": cols,
             "sort": {"key": key, "dir": direction}, "total": len(hits), "universe": len(universe), "items": items}
+
+
+# ───────────────────────────── AI 선정 5종목 ─────────────────────────────
+
+PICK_CANDIDATES = 30     # AI에게 보여 줄 후보 수 (화면 정렬 기준 위쪽부터)
+PICK_COUNT = 5
+PICK_MIN_CANDIDATES = 8  # 후보가 이보다 적으면 고르는 의미가 없어 AI를 부르지 않음
+
+
+def filter_items(items: list, size: str = "all", exchange: str = "all", min_price=None, max_price=None) -> list:
+    """화면의 규모·시장·한 주 가격 필터와 같은 기준으로 거름 (가격은 원)"""
+    out = []
+    for it in items:
+        if size != "all" and it.get("size") != size:
+            continue
+        if exchange != "all" and it.get("exchange") != exchange:
+            continue
+        p = it.get("price")
+        if min_price is not None and (p is None or p < min_price):
+            continue
+        if max_price is not None and (p is None or p > max_price):
+            continue
+        out.append(it)
+    return out
+
+
+def caution_flags(it: dict) -> list:
+    """AI가 아니라 코드가 숫자로 붙이는 주의 표시. 조건에 맞아도 조심해서 볼 점"""
+    flags = []
+    if it.get("cap") is not None and it["cap"] < 1e11:
+        flags.append("시가총액 1,000억 미만이라 거래가 적을 수 있어요")
+    if it.get("ni_growth") is not None and it["ni_growth"] >= 100:
+        flags.append("순이익 증가가 매우 커요. 적자 탈출 같은 기저효과일 수 있어요")
+    if it.get("per") is not None and it["per"] < 2:
+        flags.append("PER이 아주 낮아요. 일회성 이익일 수 있어요")
+    if it.get("debt_ratio") is not None and it["debt_ratio"] > 150:
+        flags.append("부채비율이 150%를 넘어요")
+    if it.get("div_yield") is not None and it["div_yield"] > 10:
+        flags.append("배당수익률이 매우 높아요. 계속 줄 수 있는지 확인이 필요해요")
+    if it.get("price") is not None and it["price"] < 1000:
+        flags.append("주가가 1,000원 미만이라 등락이 클 수 있어요")
+    return flags
+
+
+def _f(v, suffix="", nd=1):
+    return "-" if v is None else f"{v:.{nd}f}{suffix}"
+
+
+def build_pick_prompt(title: str, desc: str, filters: list, candidates: list) -> str:
+    lines = []
+    for i, c in enumerate(candidates, 1):
+        lines.append(f"[{i}] {c['name']} | {c['price']:,.0f}원 | 시총 {c['cap_text']} | PER {_f(c.get('per'))} | PBR {_f(c.get('pbr'), nd=2)} | "
+                     f"ROE {_f(c.get('roe'), '%')} | 매출성장(연) {_f(c.get('rev_growth'), '%')} | 순이익성장(연) {_f(c.get('ni_growth'), '%')} | "
+                     f"영업이익률 {_f(c.get('op_margin'), '%')} | 부채비율 {_f(c.get('debt_ratio'), '%', 0)} | 배당수익률 {_f(c.get('div_yield'), '%')} | "
+                     f"20일 {_f(c.get('ret20'), '%')}")
+    return f"""카테고리: {title} — {desc}
+이미 적용된 조건: {', '.join(filters)}
+
+후보 {len(candidates)}개 (숫자는 최근 3개 결산연도 실적과 현재 주가로 계산한 값, '-'는 값 없음):
+{chr(10).join(lines)}
+
+이 중 {PICK_COUNT}개를 골라 주세요.
+- 숫자들이 서로 균형 잡힌 종목(예: 성장이 높으면서 부채가 낮고 PER이 과하지 않은 종목)을 우선하세요.
+- 한 가지 숫자만 유난히 튀는 종목(기저효과로 보이는 성장률, 아주 작은 시가총액 등)은 피하세요.
+- reason: 위 숫자만 근거로 한 줄(70자 이내). 숫자를 바꾸거나 없는 사실(업종, 뉴스, 전망)을 쓰지 마세요.
+- risk: 이 종목에서 조심해서 볼 점 한 줄(50자 이내), 위 숫자에서 찾을 것.
+- 오른다·내린다를 예측하거나 사라고 권하지 마세요.
+
+반환 형식 (id는 후보 번호):
+{{"picks": [{{"id": 1, "reason": "...", "risk": "..."}}]}}"""
+
+
+def validate_picks(raw, candidates: list) -> list:
+    """AI 응답을 후보 목록과 대조. 없는 번호·중복은 버리고 최대 5개, 주의 표시는 코드가 붙임"""
+    out, seen = [], set()
+    for p in (raw or {}).get("picks", []) if isinstance(raw, dict) else []:
+        if not isinstance(p, dict):
+            continue
+        i = p.get("id")
+        if not isinstance(i, int) or not (1 <= i <= len(candidates)) or i in seen:
+            continue
+        reason = p.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            continue
+        seen.add(i)
+        c = candidates[i - 1]
+        risk = p.get("risk")
+        out.append({"ticker": c["ticker"], "name": c["name"], "exchange": c["exchange"], "price": c["price"],
+                    "change_rate": c.get("change_rate"), "cap_text": c["cap_text"], "per": c.get("per"), "pbr": c.get("pbr"),
+                    "roe": c.get("roe"), "rev_growth": c.get("rev_growth"), "ni_growth": c.get("ni_growth"),
+                    "reason": reason.strip()[:120], "risk": risk.strip()[:100] if isinstance(risk, str) else None,
+                    "flags": caution_flags(c)})
+        if len(out) == PICK_COUNT:
+            break
+    return out

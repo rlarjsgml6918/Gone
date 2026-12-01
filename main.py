@@ -874,3 +874,232 @@ async def screen_result_api(screen_id: str):
     if not universe:
         return {"error": "종목 지표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
     return {**apply_screen(universe, screen_id), "updated_at": _universe["updated_at"]}
+
+
+# ──────────────────────────────────────────────────────────────
+# 주식 카테고리: 현재 화면(규모·가격대·시장 필터) 후보 중 AI가 고른 5종목
+# ──────────────────────────────────────────────────────────────
+from screener import (PICK_CANDIDATES, PICK_MIN_CANDIDATES, SCREEN_BY_ID as _SCREENS, build_pick_prompt as _pick_prompt,
+                      filter_items, validate_picks)
+
+TTL_SCREEN_PICKS = 1800
+_screen_pick_locks = {}
+PICK_SYSTEM = ("당신은 개인 투자자에게 조건 검색 결과를 정리해 주는 한국어 애널리스트입니다. 주어진 숫자만 근거로 쓰고 "
+               "없는 사실을 지어내지 마세요. 오른다·내린다를 예측하거나 매수·매도를 권하지 마세요. 유효한 JSON만 출력하세요.")
+
+
+@app.get("/api/screens/{screen_id}/picks")
+async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "all",
+                           min_price: float | None = None, max_price: float | None = None):
+    """카테고리 결과 중 현재 필터에 남은 후보에서 AI가 균형 잡힌 5종목을 고름 (30분 캐시)"""
+    if screen_id not in _SCREENS:
+        return {"error": "없는 카테고리예요."}
+    if size not in ("all", "large", "mid", "small") or exchange not in ("all", "KOSPI", "KOSDAQ"):
+        return {"error": "필터 값이 올바르지 않아요."}
+    key = ("screen-picks", screen_id, size, exchange, min_price, max_price)
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    universe = await get_universe()
+    if not universe:
+        return {"error": "종목 지표를 불러오지 못했어요."}
+    async with _screen_pick_locks.setdefault(key, asyncio.Lock()):
+        hit = detail_cache.get(key)
+        if hit is not None:
+            return hit
+        res = apply_screen(universe, screen_id)
+        items = filter_items(res["items"], size, exchange, min_price, max_price)
+        if len(items) < PICK_MIN_CANDIDATES:
+            return detail_cache.set(key, {"picks": [], "reason": "후보가 적어서 고르지 않았어요.", "candidates": len(items)}, 300)
+        candidates = items[:PICK_CANDIDATES]
+        prompt = _pick_prompt(res["title"], res["desc"], res["filters"], candidates)
+        picks, limited = [], False
+        for attempt in range(2):      # 무료 AI는 분당 한도·형식 오류로 가끔 실패해서 한 번 더 시도
+            try:
+                raw = parse_json_text(await call_groq(PICK_SYSTEM, prompt, max_tokens=1400, temperature=0.2, json_mode=True))
+                picks = validate_picks(raw, candidates)
+            except Exception as e:
+                print(f"⚠️ 카테고리 AI 선정 실패({screen_id}, {attempt + 1}번째): {e}")
+                picks = []
+                if "(TPD)" in str(e) or "tokens per day" in str(e):
+                    limited = True        # 하루 사용량 한도는 재시도해도 소용없음
+                    break
+            if picks:
+                break
+            await asyncio.sleep(2)
+        if not picks:
+            if limited:
+                return {"error": "AI 무료 사용량(하루 한도)을 거의 다 써서 지금은 고를 수 없어요. 한도가 풀리면 다시 시도해 주세요."}
+            return {"error": "AI가 종목을 고르지 못했어요. 잠시 후 다시 시도해 주세요."}
+        return detail_cache.set(key, {"picks": picks, "candidates": len(candidates),
+                                      "generated_at": time.strftime("%Y-%m-%d %H:%M")}, TTL_SCREEN_PICKS)
+
+
+# ──────────────────────────────────────────────────────────────
+# 모의투자 시뮬레이터: 가상 계좌 200만원 · 매수/매도 · 손익 · 보유 종목 점검 (simulator.py)
+# ──────────────────────────────────────────────────────────────
+import simulator as sim
+from pydantic import BaseModel
+from chart_signals import rsi as _rsi
+
+TTL_SIM_QUOTE = 8
+TTL_SIM_NEWS = 600
+TTL_SIM_SUMMARY = 1800
+_sim_lock = asyncio.Lock()     # 주문·초기화는 한 번에 하나씩 (계좌 파일을 동시에 고치지 않도록)
+
+
+class OrderIn(BaseModel):
+    ticker: str
+    side: str       # buy | sell
+    qty: int
+
+
+async def _sim_quotes(tickers: list) -> dict:
+    async def one(t):
+        mk = market_of(t)
+        if mk is None:
+            return t, {"price": None, "change_rate": None}
+        q = await _cached(("simq", t), TTL_SIM_QUOTE, fetch_price, t, mk)
+        return t, {"price": q.get("current_price"), "change_rate": q.get("change_rate")}
+    return dict(await asyncio.gather(*(one(t) for t in tickers)))
+
+
+async def _sim_view(acct: dict) -> tuple:
+    """(평가 결과, 시세) — 시세를 못 받은 종목은 평가에서 빠지고 priced_all=False"""
+    quotes = await _sim_quotes(list(acct["positions"]))
+    fx = await usd_krw_rate()
+    return sim.valuation(acct, quotes, fx), quotes
+
+
+def _trades_view(acct: dict, n: int = 50) -> list:
+    return list(reversed(acct["trades"][-n:]))
+
+
+@app.get("/api/sim/account")
+async def sim_account(visit: bool = False):
+    """내 가상 계좌 현황. visit=true(화면에 처음 들어올 때)면 지난 접속 이후 변화를 같이 주고, 지금 상태를 기억해 둠"""
+    acct = sim.load_account()
+    view, quotes = await _sim_view(acct)
+    out = {"account": view, "trades": _trades_view(acct), "created_at": acct["created_at"],
+           "fees": {"kr": sim.KR_FEE, "kr_sell_tax": sim.KR_SELL_TAX, "us": sim.US_FEE}}
+    if visit:
+        out["visit"] = sim.visit_changes(acct, quotes)
+        if view["priced_all"]:
+            async with _sim_lock:
+                acct = sim.load_account()
+                acct["snapshot"] = sim.make_snapshot(view)
+                sim.save_account(acct)
+    return out
+
+
+@app.post("/api/sim/order")
+async def sim_order(order: OrderIn):
+    """시장가 주문. 서버가 그 순간 현재가로 체결함 (화면에 보인 가격이 아니라)"""
+    ticker = order.ticker.strip().upper()
+    mk = market_of(ticker)
+    if order.side not in ("buy", "sell") or mk is None:
+        return {"error": "주문 내용을 확인해 주세요."}
+    if not (1 <= order.qty <= 1_000_000):
+        return {"error": "수량은 1주 이상 100만 주 이하로 입력해 주세요."}
+    async with _sim_lock:
+        acct = sim.load_account()
+        name = None
+        if order.side == "buy":
+            target = await asyncio.to_thread(resolve_detail_target, ticker, "")
+            if target is None:
+                return {"error": "종목을 찾을 수 없어요."}
+            name, mk = target["ko_name"], target["market"]
+        price = (await asyncio.to_thread(fetch_price, ticker, mk)).get("current_price")
+        fx = await usd_krw_rate()
+        try:
+            if order.side == "buy":
+                trade = sim.buy(acct, ticker=ticker, name=name, market=mk, qty=order.qty, price=price, fx=fx)
+            else:
+                trade = sim.sell(acct, ticker=ticker, qty=order.qty, price=price, fx=fx)
+        except sim.OrderError as e:
+            return {"error": str(e)}
+        sim.save_account(acct)
+    view, _ = await _sim_view(acct)
+    return {"trade": trade, "account": view, "trades": _trades_view(acct)}
+
+
+@app.post("/api/sim/reset")
+async def sim_reset():
+    """계좌를 처음 상태(현금 200만원)로 되돌림"""
+    async with _sim_lock:
+        acct = sim.new_account()
+        sim.save_account(acct)
+    view, _ = await _sim_view(acct)
+    return {"account": view, "trades": []}
+
+
+SIM_AI_SYSTEM = ("당신은 모의투자 연습생에게 보유 종목의 최근 뉴스를 쉽게 요약해 주는 한국어 도우미입니다. 주어진 기사 제목에 있는 내용만 쓰고, "
+                 "없는 사실을 지어내지 마세요. 오른다·내린다를 예측하거나 사라·팔라고 말하지 마세요. 유효한 JSON만 출력하세요.")
+
+
+async def _sim_news_summaries(items: list) -> dict:
+    """보유 종목들의 뉴스 요약을 AI 한 번 호출로 (실패하거나 한도면 빈 결과 — 점검 의견은 규칙으로 이미 계산됨)"""
+    rows = [it for it in items if it["news"]]
+    if not rows:
+        return {}
+    key = ("sim-summary", tuple((it["ticker"], it["news"][0]["title"]) for it in rows))
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    lines = []
+    for i, it in enumerate(rows, 1):
+        lines.append(f"[{i}] {it['name']}\n" + "\n".join(f"  - {n['title']}" for n in it["news"][:5]))
+    user = ("보유 종목별 최근 기사 제목입니다.\n" + "\n".join(lines) +
+            '\n\n각 종목마다 기사들이 전하는 핵심을 한두 문장(90자 이내)으로 요약해 주세요. 반환 형식: {"items": [{"i": 1, "summary": "..."}]}')
+    try:
+        data = parse_json_text(await call_groq(SIM_AI_SYSTEM, user, max_tokens=900, temperature=0.2, json_mode=True))
+    except Exception as e:
+        print(f"⚠️ 시뮬레이터 뉴스 요약 실패: {e}")
+        return {}
+    out = {}
+    for x in (data.get("items") if isinstance(data, dict) else None) or []:
+        if isinstance(x, dict) and isinstance(x.get("i"), int) and 1 <= x["i"] <= len(rows) and isinstance(x.get("summary"), str):
+            out[rows[x["i"] - 1]["ticker"]] = x["summary"].strip()[:160]
+    return detail_cache.set(key, out, TTL_SIM_SUMMARY) if out else {}
+
+
+@app.get("/api/sim/advice")
+async def sim_advice():
+    """보유 종목마다 최근 뉴스와 가격 흐름을 모아 '계속 들고 있을지' 점검한 의견 (규칙 기반 + 뉴스 요약).
+    연습용 참고 자료이며 투자 자문이 아님"""
+    acct = sim.load_account()
+    if not acct["positions"]:
+        return {"items": [], "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+    view, _ = await _sim_view(acct)
+
+    async def one(p):
+        mk = p["market"]
+        try:
+            candles = await _cached(("mini", p["ticker"], 90), TTL_CHART, chart_candles, p["ticker"], mk, 90)
+        except Exception:
+            candles = []
+        try:
+            news = await _cached_async(("sim-news", p["ticker"]), TTL_SIM_NEWS, lambda: get_stock_news(p["name"], p["ticker"], count=8))
+        except Exception:
+            news = []
+        closes = [c["c"] for c in candles]
+        tones = [classify_headline(n["title"]) for n in news]
+        verdict = sim.judge(p, closes, tones, _rsi(closes) if len(closes) >= 15 else None)
+        return {"ticker": p["ticker"], "name": p["name"], "market": mk, "pnl_rate": p["pnl_rate"], **verdict,
+                "news": [{**{k: n.get(k) for k in ("title", "source", "published_at", "url")}, "tone": t}
+                         for n, t in zip(news[:6], tones[:6])],
+                "news_counts": {"positive": tones.count("positive"), "negative": tones.count("negative"), "total": len(tones)}}
+
+    items = list(await asyncio.gather(*(one(p) for p in view["positions"])))
+    summaries = await _sim_news_summaries(items)
+    for it in items:
+        it["summary"] = summaries.get(it["ticker"])
+    return {"items": items, "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+async def _cached_async(key, ttl, make):
+    """비동기 함수 결과를 캐시"""
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    return detail_cache.set(key, await make(), ttl)

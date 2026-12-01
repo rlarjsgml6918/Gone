@@ -107,3 +107,45 @@ export function fetchScreens(signal) {
 export function fetchScreen(id, signal) {
   return getJson(`/api/screens/${encodeURIComponent(id)}`, {}, signal);
 }
+
+/** 주식 카테고리: 현재 필터(규모·시장·한 주 가격)에 남은 후보 중 AI가 고른 5종목 */
+export function fetchScreenPicks(id, { size, exchange, band }, signal) {
+  return getJson(`/api/screens/${encodeURIComponent(id)}/picks`, {
+    size, exchange, min_price: band?.min, max_price: band?.max,
+  }, signal);
+}
+
+async function postJson(path, body, signal) {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+  });
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`서버 응답이 올바른 JSON이 아닙니다: ${text.substring(0, 100)}...`);
+  }
+  if (data.error) throw new Error(data.error);
+  if (data.detail) throw new Error('요청 내용을 확인해 주세요.');
+  return data;
+}
+
+/** 시뮬레이터: 계좌 현황. visit=true면 지난 접속 이후 변화를 받고 지금 상태를 기억해 둠 */
+export function fetchSimAccount(visit, signal) {
+  return getJson('/api/sim/account', { visit: visit ? 'true' : 'false' }, signal);
+}
+
+/** 시뮬레이터: 시장가 주문 (side: buy | sell) */
+export function placeSimOrder({ ticker, side, qty }) {
+  return postJson('/api/sim/order', { ticker, side, qty });
+}
+
+export function resetSimAccount() {
+  return postJson('/api/sim/reset', {});
+}
+
+/** 시뮬레이터: 보유 종목 점검 (뉴스 + 가격 흐름) */
+export function fetchSimAdvice(signal) {
+  return getJson('/api/sim/advice', {}, signal);
+}

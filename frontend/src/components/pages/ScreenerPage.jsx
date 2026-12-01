@@ -4,6 +4,7 @@ import { PRICE_BANDS, inBand } from '../../utils/priceBand';
 import { StarButton } from '../StarButton';
 import { RateText } from '../market/LiveRank';
 import { PageHeader } from './PageHeader';
+import { ScreenPicks } from './ScreenPicks';
 
 const PAGE = 50;
 const SIZES = [['all', '전체'], ['large', '대형주', '시가총액 1조 이상'], ['mid', '중형주', '1,000억~1조'], ['small', '소형주', '1,000억 미만']];
@@ -112,6 +113,8 @@ function Result({ id, onSelectStock }) {
                onChange={reset((k) => setBand(PRICE_BANDS.find((b) => b.key === k)))} />
         <Chips label="시장" options={EXCHANGES} value={exchange} onChange={reset(setExchange)} />
       </div>
+
+      <ScreenPicks id={id} size={size} exchange={exchange} band={band} onSelectStock={onSelectStock} />
 
       <p className="mb-2 mt-4 text-sm text-slate-600" role="status">
         검색된 주식 <b className="tabular-nums text-slate-900">{rows.length}</b>개

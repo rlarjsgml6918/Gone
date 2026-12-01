@@ -23,7 +23,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
  * - 시세·차트(market)와 관련주·뉴스(insights)를 동시에 요청해서 차트를 먼저 보여줌
  * - 관련 종목을 누르면 모달 안에서 그 종목으로 전환되고, '뒤로' 버튼으로 돌아올 수 있음
  */
-export function StockDetailModal({ stock, onClose }) {
+export function StockDetailModal({ stock, onClose, onTrade }) {
   const [history, setHistory] = useState([stock]);
   const current = history[history.length - 1];
   const currentKey = stockKey(current);
@@ -143,6 +143,15 @@ export function StockDetailModal({ stock, onClose }) {
               {enName && <span className="ml-1.5 text-sm sm:text-base font-semibold text-slate-500">({enName})</span>}
             </h2>
             {m?.ticker && <StarButton item={{ ticker: m.ticker, name: koName, market: m.market }} />}
+            {m?.ticker && onTrade && (
+              <button
+                type="button"
+                onClick={() => onTrade({ ticker: m.ticker, name: koName, market: m.market })}
+                className="shrink-0 cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-red-700"
+              >
+                가상 매수
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

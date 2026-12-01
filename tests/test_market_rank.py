@@ -9,8 +9,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from market_rank import _streak, flow_summary, fmt_krw, kr_row, num, sort_rows  # noqa: E402
-from screener import (SCREENS, apply_screen, cagr, derive, parse_finance, screen_list, size_of,  # noqa: E402
-                      up_streak, up_years)
+from screener import (SCREENS, apply_screen, build_pick_prompt, cagr, caution_flags, derive, filter_items,  # noqa: E402
+                      parse_finance, screen_list, size_of, up_streak, up_years, validate_picks)
 
 
 class NumberTest(unittest.TestCase):
@@ -167,6 +167,46 @@ class ScreenerTest(unittest.TestCase):
             self.assertEqual(apply_screen([empty], sc["id"])["total"], 0, sc["id"])   # 값이 없으면 어떤 조건도 통과하지 않음
         self.assertEqual(len(screen_list()), len(SCREENS))
         self.assertEqual(len({sc["id"] for sc in SCREENS}), len(SCREENS))
+
+
+class PicksTest(unittest.TestCase):
+    def _it(self, n, **kw):
+        base = {"ticker": f"{n:06d}", "name": f"종목{n}", "exchange": "KOSPI", "size": "mid", "price": 5000.0, "change_rate": 1.0,
+                "cap": 3e11, "cap_text": "3,000억원", "per": 8.0, "pbr": 1.0, "roe": 12.0, "rev_growth": 15.0, "ni_growth": 20.0,
+                "op_margin": 10.0, "debt_ratio": 50.0, "div_yield": 2.0, "ret20": 1.0}
+        return {**base, **kw}
+
+    def test_filter_items(self):
+        items = [self._it(1), self._it(2, size="small", exchange="KOSDAQ", price=900.0), self._it(3, price=30000.0)]
+        self.assertEqual(len(filter_items(items)), 3)
+        self.assertEqual([i["ticker"] for i in filter_items(items, size="small")], ["000002"])
+        self.assertEqual([i["ticker"] for i in filter_items(items, exchange="KOSPI", max_price=10000)], ["000001"])
+        self.assertEqual([i["ticker"] for i in filter_items(items, min_price=10000)], ["000003"])
+
+    def test_caution_flags(self):
+        self.assertEqual(caution_flags(self._it(1)), [])
+        flags = caution_flags(self._it(2, cap=5e10, ni_growth=465.7, per=0.9, debt_ratio=200.0, price=800.0))
+        self.assertEqual(len(flags), 5)
+
+    def test_validate_picks_drops_bad_ids_and_duplicates(self):
+        cands = [self._it(i) for i in range(1, 9)]
+        raw = {"picks": [{"id": 2, "reason": "좋아요", "risk": "조심"}, {"id": 2, "reason": "중복"}, {"id": 99, "reason": "없는 번호"},
+                         {"id": "3", "reason": "문자 번호"}, {"id": 4, "reason": ""}, {"id": 5, "reason": "정상"},
+                         {"id": 6, "reason": "6"}, {"id": 7, "reason": "7"}, {"id": 8, "reason": "8"}, {"id": 1, "reason": "1"}]}
+        out = validate_picks(raw, cands)
+        self.assertEqual([p["ticker"] for p in out], ["000002", "000005", "000006", "000007", "000008"])   # 최대 5개
+        self.assertEqual(out[0]["risk"], "조심")
+        self.assertIsNone(out[1]["risk"])
+        self.assertEqual(validate_picks("깨진 응답", cands), [])
+        self.assertEqual(validate_picks({"picks": "x"}, cands), [])
+
+    def test_prompt_lists_every_candidate(self):
+        cands = [self._it(1), self._it(2, per=None)]
+        text = build_pick_prompt("제목", "설명", ["조건A"], cands)
+        self.assertIn("[1] 종목1", text)
+        self.assertIn("[2] 종목2", text)
+        self.assertIn("PER -", text)             # 값이 없으면 '-'
+        self.assertIn("조건A", text)
 
 
 if __name__ == "__main__":

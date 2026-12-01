@@ -6,6 +6,7 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { MarketDashboard } from './components/MarketDashboard';
 import { RankingBoard } from './components/market/RankingBoard';
 import { ScreenerPage } from './components/pages/ScreenerPage';
+import { SimulatorPage } from './components/pages/SimulatorPage';
 import { PriceBandFilter } from './components/PriceBandFilter';
 import { MainNav } from './components/MainNav';
 import { MarketClock } from './components/MarketClock';
@@ -28,6 +29,7 @@ const StockDetailModal = lazy(() =>
 export function App() {
   // view: market(시장) | watchlist | news | education | alerts | calendar | insiders · about(더보기) | search(키워드 분석 결과)
   const [view, setView] = useState('market');
+  const [simDraft, setSimDraft] = useState(null);       // 상세 화면에서 '가상 매수'를 눌렀을 때 주문 창에 미리 채울 종목
   const [alertDraft, setAlertDraft] = useState(null);   // 관심목록에서 '알림'을 눌렀을 때 알림 화면에 미리 채울 종목
   const [keyword, setKeyword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -66,6 +68,12 @@ export function App() {
     setTrendSummary('');
     setStocks([]);
     go('market');
+  };
+
+  // 종목 상세 화면의 '가상 매수'에서 시뮬레이터로: 그 종목을 주문 창에 채워서 이동
+  const goTrade = (stock) => {
+    setSimDraft(stock);
+    go('simulator');
   };
 
   const goAlert = (stock) => {
@@ -230,6 +238,7 @@ export function App() {
         )}
 
         {view === 'screener' && <ScreenerPage onSelectStock={setSelectedStock} />}
+        {view === 'simulator' && <SimulatorPage key={simDraft?.ticker || 'sim'} draft={simDraft} onSelectStock={setSelectedStock} />}
         {view === 'watchlist' &&<WatchlistPage onSelectStock={setSelectedStock} onAlert={goAlert} />}
         {view === 'news' && <NewsPage />}
         {view === 'education' && <EducationPage />}
@@ -252,6 +261,7 @@ export function App() {
             key={`${selectedStock.ticker}|${selectedStock.name}`}
             stock={selectedStock}
             onClose={closeDetail}
+            onTrade={goTrade}
           />
         </Suspense>
       )}

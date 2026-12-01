@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 const NAV_ITEMS = [
   { id: 'market', label: '시장' },
   { id: 'screener', label: '주식 카테고리' },
+  { id: 'simulator', label: '시뮬레이터', icon: '🎮' },
   { id: 'watchlist', label: '내 관심목록', icon: '★' },
   { id: 'news', label: '뉴스' },
   { id: 'education', label: 'AI 주식교육' },
