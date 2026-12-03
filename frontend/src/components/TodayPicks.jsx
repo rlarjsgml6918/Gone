@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { fetchTodayPicks } from '../api';
 import { changeTone, TONE_BADGE } from '../utils/format';
 import { SignalBadges } from './SignalBadges';
 import { inBand } from '../utils/priceBand';
 import { StarButton } from './StarButton';
+import { StyleBadges, StyleGateNote } from './StyleGate';
+import { useLivePoll } from '../utils/useLivePoll';
+import { useEnabledStyles } from '../utils/watchlist';
 
 // '2026-11-30 09:12' → '11/30 09:12'
 const shortTime = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))} ${s.slice(11, 16)}` : '');
@@ -44,6 +47,7 @@ function PickCard({ pick, onSelectStock }) {
       {pick.chart_signals?.signals?.length > 0 && (
         <div className="mt-2"><SignalBadges signals={pick.chart_signals.signals} /></div>
       )}
+      <StyleBadges results={pick.style_results} />
 
       {/* 종합 분석 판정: 상세 화면의 'AI 종합 분석'과 같은 계산 */}
       {pick.outlook?.reasons?.length > 0 && (
@@ -126,17 +130,10 @@ function PickCard({ pick, onSelectStock }) {
 
 /** 홈 화면: 오늘의 AI 추천 종목 */
 export function TodayPicks({ onSelectStock, priceBand }) {
-  const [state, setState] = useState({ data: null, loading: true, error: null });
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetchTodayPicks(ctrl.signal)
-      .then((data) => setState({ data, loading: false, error: null }))
-      .catch((e) => e.name !== 'AbortError' && setState({ data: null, loading: false, error: e.message }));
-    return () => ctrl.abort();
-  }, []);
-
-  const { data, loading, error } = state;
+  // 켜 둔 투자 스타일을 서버에 알려서, 그 스타일을 모두 합격한 종목만 받음 (스타일을 바꾸면 다시 거름, 그동안 이전 카드는 유지)
+  const enabled = useEnabledStyles();
+  const { data, loading: busy, error } = useLivePoll((signal) => fetchTodayPicks(enabled, signal), 0, [enabled.join(',')], true);
+  const loading = busy && !data;
   const picks = (data?.picks ?? []).filter((p) => inBand(p.price_krw, priceBand));
   const filtered = priceBand && priceBand.key !== 'all';
 
@@ -163,11 +160,13 @@ export function TodayPicks({ onSelectStock, priceBand }) {
         </div>
       )}
 
-      {!loading && (error || !data?.picks?.length) && (
+      {!loading && (error || !data?.picks?.length) && !data?.style_gate && (
         <p role="alert" className="mt-4 py-6 text-center text-sm text-slate-600">
           {data?.error || '오늘의 추천 종목을 만들지 못했어요. 잠시 후 새로고침해 주세요.'}
         </p>
       )}
+
+      {!loading && data?.style_gate && <StyleGateNote gate={data.style_gate} emptyLabel="오늘의 AI 추천" />}
 
       {data?.picks?.length > 0 && (
         <>

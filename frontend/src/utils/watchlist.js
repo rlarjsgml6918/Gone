@@ -41,3 +41,12 @@ export function toggleStyle(id) {
   const cur = styles.get();
   styles.set(cur.includes(id) ? cur.filter((s) => s !== id) : [...cur, id]);
 }
+
+// 최근 본 종목: [{ ticker, name, market }] 최신순 최대 8개 (검색창을 눌렀을 때 보여줌)
+const recent = createStore('gsv.recent', []);
+export const useRecent = recent.use;
+export function addRecent(item) {
+  const next = [{ ticker: item.ticker, name: item.name, market: item.market }, ...recent.get().filter((r) => r.ticker !== item.ticker)];
+  recent.set(next.slice(0, 8));
+}
+export const clearRecent = () => recent.set([]);

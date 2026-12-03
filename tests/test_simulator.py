@@ -94,9 +94,50 @@ class AccountTest(unittest.TestCase):
     def test_trade_history_is_capped(self):
         a = sim.new_account()
         a["cash"] = 1e12
-        for _ in range(sim.MAX_TRADES_KEPT + 20):
-            sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=1, price=1000.0, fx=1400.0)
+        for i in range(sim.MAX_TRADES_KEPT + 20):      # 같은 주문을 연달아 넣어도 중복으로 막히지 않게 시각을 충분히 벌려서 넣음
+            sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=1, price=1000.0, fx=1400.0, now=1_000_000.0 + i * 10)
         self.assertEqual(len(a["trades"]), sim.MAX_TRADES_KEPT)
+
+
+class DuplicateGuardTest(unittest.TestCase):
+    def test_same_order_within_seconds_is_rejected(self):
+        a = sim.new_account()
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=3, price=10_000.0, fx=1400.0)
+        with self.assertRaises(sim.OrderError) as cm:
+            sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=3, price=10_000.0, fx=1400.0)
+        self.assertIn("똑같은 주문", str(cm.exception))
+        self.assertEqual(a["positions"]["005930"]["qty"], 3)                 # 두 번째는 반영되지 않음
+        self.assertEqual(len(a["trades"]), 1)
+
+    def test_different_quantity_side_or_ticker_is_allowed(self):
+        a = sim.new_account()
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=3, price=10_000.0, fx=1400.0)
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=2, price=10_000.0, fx=1400.0)     # 수량이 다름
+        sim.buy(a, ticker="000660", name="SK하이닉스", market="KR", qty=3, price=10_000.0, fx=1400.0)   # 종목이 다름
+        sim.sell(a, ticker="005930", qty=3, price=10_000.0, fx=1400.0)                                   # 방향이 다름
+        self.assertEqual(a["positions"]["005930"]["qty"], 2)
+
+    def test_same_order_after_window_is_allowed(self):
+        a = sim.new_account()
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=3, price=10_000.0, fx=1400.0)
+        later = a["trades"][-1]["ts"] + sim.DUPLICATE_WINDOW_SEC + 1
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=3, price=10_000.0, fx=1400.0, now=later)
+        self.assertEqual(a["positions"]["005930"]["qty"], 6)
+
+    def test_old_trades_without_timestamp_never_block(self):
+        a = sim.new_account()
+        a["trades"].append({"side": "buy", "ticker": "005930", "qty": 3, "at": "2026-01-01 00:00:00"})   # 예전 형식 기록
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=3, price=10_000.0, fx=1400.0)
+        self.assertEqual(a["positions"]["005930"]["qty"], 3)
+
+    def test_sell_double_click_is_blocked_too(self):
+        a = sim.new_account()
+        sim.buy(a, ticker="005930", name="삼성전자", market="KR", qty=4, price=10_000.0, fx=1400.0,
+                now=1000.0)
+        sim.sell(a, ticker="005930", qty=2, price=10_000.0, fx=1400.0, now=2000.0)
+        with self.assertRaises(sim.OrderError):
+            sim.sell(a, ticker="005930", qty=2, price=10_000.0, fx=1400.0, now=a["trades"][-1]["ts"] + 1)
+        self.assertEqual(a["positions"]["005930"]["qty"], 2)
 
 
 class ValuationTest(unittest.TestCase):

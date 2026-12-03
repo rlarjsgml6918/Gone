@@ -21,8 +21,8 @@ export function fetchMarketClock(signal) {
 }
 
 /** 홈 화면: AI가 최근 뉴스로 고른 오늘의 추천 종목 (근거 기사 포함) */
-export function fetchTodayPicks(signal) {
-  return getJson('/api/today-picks', {}, signal);
+export function fetchTodayPicks(styles, signal) {
+  return getJson('/api/today-picks', { styles: (styles || []).join(',') }, signal);
 }
 
 /** 유명 투자자 13명의 최신 13F 보유 종목과 분기 변화 */
@@ -109,9 +109,9 @@ export function fetchScreen(id, signal) {
 }
 
 /** 주식 카테고리: 현재 필터(규모·시장·한 주 가격)에 남은 후보 중 AI가 고른 5종목 */
-export function fetchScreenPicks(id, { size, exchange, band }, signal) {
+export function fetchScreenPicks(id, { size, exchange, band, styles }, signal) {
   return getJson(`/api/screens/${encodeURIComponent(id)}/picks`, {
-    size, exchange, min_price: band?.min, max_price: band?.max,
+    size, exchange, min_price: band?.min, max_price: band?.max, styles: (styles || []).join(','),
   }, signal);
 }
 
@@ -168,4 +168,9 @@ export function fetchStyles(signal) {
 /** 관심 종목을 켜 둔 투자 스타일 기준으로 점검 */
 export function fetchStyleEvaluation(tickers, styles, signal) {
   return getJson('/api/styles/evaluate', { tickers: tickers.join(','), styles: styles.join(',') }, signal);
+}
+
+/** 검색창 자동완성: 글자를 치면 국내·미국 종목 후보 [{ ticker, name, market, exchange, kind }] */
+export function fetchSearch(q, signal) {
+  return getJson('/api/search', { q }, signal);
 }

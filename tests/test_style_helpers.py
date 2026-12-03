@@ -104,6 +104,65 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual([r["id"] for r in out], ["buffett", "lynch"])
 
 
+class StyleGateTest(unittest.TestCase):
+    def test_all_fit_needs_every_style_to_fit(self):
+        good = sh.evaluate_many(["buffett", "graham"], good_company())
+        self.assertTrue(sh.all_fit(good))
+        one_bad = sh.evaluate_many(["buffett", "graham"], good_company(per=40.0, pbr=4.0))   # 그레이엄은 비싸서 탈락
+        self.assertFalse(sh.all_fit(one_bad))
+        self.assertFalse(sh.all_fit([]))                                   # 켜 둔 스타일이 없으면 '전부 합격'이 아님
+        lack = sh.evaluate_many(["buffett"], {"price": 1.0})
+        self.assertFalse(sh.all_fit(lack))                                 # 판단 어려움은 합격이 아님
+
+    def test_one_failed_criterion_is_not_all_pass_even_if_style_says_fit(self):
+        near = good_company(roe=12.0)                                     # 6개 기준 중 ROE만 미달 → 스타일 판정은 fit(80%↑)
+        res = sh.evaluate_many(["buffett"], near)
+        self.assertEqual(res[0]["verdict"], "fit")
+        self.assertEqual(len(res[0]["failed"]), 1)
+        self.assertFalse(sh.all_fit(res))                                  # 하지만 추천 거르기에서는 탈락
+
+    def test_apply_style_gate_keeps_only_all_pass_and_attaches_results(self):
+        a = {"ticker": "A", "m": good_company()}
+        b = {"ticker": "B", "m": good_company(roe=3.0, op_margin=2.0, debt_ratio=300.0)}
+        c = {"ticker": "C", "m": None}                                     # 지표를 못 구한 종목
+        out = sh.apply_style_gate([a, b, c], ["buffett", "oneil"], lambda it: it["m"])
+        self.assertEqual([i["ticker"] for i in out], ["A"])
+        self.assertEqual({r["id"] for r in out[0]["style_results"]}, {"buffett", "oneil"})
+        self.assertTrue(all(r["verdict"] == "fit" for r in out[0]["style_results"]))
+        self.assertNotIn("checks", out[0]["style_results"][0])             # 요약만 화면으로 보냄
+
+    def test_split_reports_why_rejected_and_near_misses(self):
+        a = {"ticker": "A", "name": "합격", "m": good_company()}
+        b = {"ticker": "B", "name": "근접", "m": good_company(roe=12.0)}                      # ROE만 모자람
+        c = {"ticker": "C", "name": "멀음", "m": good_company(roe=2.0, op_margin=1.0, debt_ratio=500.0, per=90.0)}
+        kept, rejected = sh.split_style_gate([a, b, c], ["buffett"], lambda it: it["m"])
+        self.assertEqual([i["ticker"] for i in kept], ["A"])
+        self.assertEqual({r["ticker"] for r in rejected}, {"B", "C"})
+        near = sh.near_misses(rejected)
+        self.assertEqual(near[0]["ticker"], "B")                                              # 더 많이 채운 쪽이 먼저
+        self.assertTrue(any("ROE" in m for m in near[0]["missing"]))
+        self.assertTrue(near[0]["missing"][0].startswith("워런 버핏 스타일"))
+
+    def test_metrics_from_item_and_missing_fields(self):
+        item = {"ticker": "X", "price": 5000.0, "cap": 3e11, "per": 8.0, "pbr": 1.0, "roe": 20.0, "debt_ratio": 40.0,
+                "op_margin": 20.0, "rev_growth": 12.0, "ni_growth": 20.0, "div_yield": 2.0, "years": 3, "profit_years": 3}
+        m = sh.metrics_from_item(item)
+        self.assertEqual(m["cap_krw"], 3e11)
+        self.assertEqual(m["earnings_yield"], 12.5)
+        r = sh.evaluate("buffett", m)
+        self.assertEqual(r["verdict"], "fit")
+        # 52주 고가·20일선이 없는 카테고리 항목으로 오닐 스타일을 판정하면 그 기준은 '정보 없음'
+        o = sh.evaluate("oneil", m)
+        self.assertIsNone(next(c for c in o["checks"] if c["id"] == "high")["ok"])
+
+    def test_rule_reason_uses_only_real_numbers(self):
+        text = sh.rule_reason({"per": 8.0, "roe": 22.5, "rev_growth": 12.0, "debt_ratio": 40.0})
+        self.assertIn("PER 8.0배", text)
+        self.assertIn("ROE 22.5%", text)
+        self.assertIn("모두 통과", text)
+        self.assertTrue(sh.rule_reason({}).endswith("모두 통과했어요"))
+
+
 class ProfileTest(unittest.TestCase):
     def test_clean_summary_limits_and_splits(self):
         text = "동사는 1969년 설립된 전자 기업임. 매출은 3.5조원이며 증가 중임. 세 번째 문장임. 네 번째 문장임."

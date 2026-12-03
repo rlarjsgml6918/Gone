@@ -245,7 +245,8 @@ SCREENS = [
 ]
 SCREEN_BY_ID = {s["id"]: s for s in SCREENS}
 ITEM_KEYS = ("price", "change_rate", "cap", "size", "per", "pbr", "roe", "div_yield", "payout", "eps_growth", "streak",
-             "ret20", "rev_growth", "ni_growth", "op_margin", "debt_ratio", "dps_up_years")
+             "ret20", "rev_growth", "ni_growth", "op_margin", "debt_ratio", "dps_up_years",
+             "years", "profit_years", "div_years")
 
 
 def screen_list() -> list:

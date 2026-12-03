@@ -451,7 +451,7 @@ async def build_today_picks() -> dict:
     picks = await filter_by_outlook(picks)
     if not picks:
         raise RuntimeError(f"뉴스로 고른 {total}개 종목이 모두 종합 분석 기준(긍정)을 통과하지 못했어요.")
-    picks = picks[:TODAY_MAX_PICKS]
+    # 종합 분석을 통과한 후보 전부(최대 10개)를 풀로 둠. 화면에는 6개만 내보내고, 투자 스타일 필터를 켜면 이 풀 전체에서 고름
     await attach_chart_signals([{"stocks": picks}])
     fx = await usd_krw_rate()
     for p in picks:   # 화면의 가격대 필터용 (원화 기준 1주 가격)
@@ -461,7 +461,8 @@ async def build_today_picks() -> dict:
         "news_count": len(articles),
         "screened_from": total,
         "generated_at": time.strftime("%Y-%m-%d %H:%M"),
-        "picks": picks,
+        "picks": picks[:TODAY_MAX_PICKS],
+        "pool": picks,
     }
 
 
@@ -494,11 +495,39 @@ async def filter_by_outlook(picks: list) -> list:
 
 
 @app.get("/api/today-picks")
-async def today_picks():
-    """홈 화면 '오늘의 AI 추천 종목' (1시간 캐시, 실패 시 마지막 결과를 stale로 표시)"""
+async def today_picks(styles: str = ""):
+    """홈 화면 '오늘의 AI 추천 종목' (1시간 캐시, 실패 시 마지막 결과를 stale로 표시).
+    styles=buffett,graham 처럼 켜 둔 투자 스타일을 주면, 뉴스 근거 검증과 종합 분석을 통과한 후보 중
+    그 스타일을 **전부** 합격한 종목만 남김 (합격은 기준을 채웠다는 뜻이지 오른다는 보장이 아님)"""
     part = await _market_part("today_picks", build_today_picks, ttl=TTL_TODAY)
-    return {**(part.get("data") or {}), "stale": part.get("stale"),
-            **({"error": part["error"]} if part.get("error") else {})}
+    data = part.get("data") or {}
+    tail = {"stale": part.get("stale"), **({"error": part["error"]} if part.get("error") else {})}
+    ids = [x for x in dict.fromkeys(i.strip() for i in styles.split(",")) if x in _sh.STYLE_BY_ID]
+    pool = data.get("pool") or data.get("picks") or []
+    base = {k: v for k, v in data.items() if k != "pool"}
+    if not ids or not pool:
+        return {**base, **tail}
+
+    fx = await usd_krw_rate()
+    sem = asyncio.Semaphore(4)
+
+    async def metrics_of(p):
+        mk = market_of(p["ticker"])
+        async with sem:
+            try:
+                args = (p["ticker"],) if mk == "KR" else (p["ticker"], fx)
+                return await _cached(("style-metrics", p["ticker"]), TTL_STYLE_METRICS,
+                                     _sh.kr_metrics if mk == "KR" else _sh.us_metrics, *args)
+            except Exception as e:
+                print(f"🙈 스타일 판정 제외(지표 조회 실패): {p.get('display_name')} — {e}")
+                return None
+
+    metrics = dict(zip((p["ticker"] for p in pool), await asyncio.gather(*(metrics_of(p) for p in pool))))
+    kept, rejected = _sh.split_style_gate(pool, ids, lambda p: metrics.get(p["ticker"]))
+    names = [{"id": i, "name": _sh.STYLE_BY_ID[i]["name"]} for i in ids]
+    return {**base, **tail, "picks": kept[:TODAY_MAX_PICKS],
+            "style_gate": {"styles": names, "pool": len(pool), "passed": len(kept),
+                           "near_miss": _sh.near_misses(rejected, "display_name")}}
 
 
 # ──────────────────────────────────────────────────────────────
@@ -879,8 +908,8 @@ async def screen_result_api(screen_id: str):
 # ──────────────────────────────────────────────────────────────
 # 주식 카테고리: 현재 화면(규모·가격대·시장 필터) 후보 중 AI가 고른 5종목
 # ──────────────────────────────────────────────────────────────
-from screener import (PICK_CANDIDATES, PICK_MIN_CANDIDATES, SCREEN_BY_ID as _SCREENS, build_pick_prompt as _pick_prompt,
-                      filter_items, validate_picks)
+from screener import (PICK_CANDIDATES, PICK_COUNT, PICK_MIN_CANDIDATES, SCREEN_BY_ID as _SCREENS, build_pick_prompt as _pick_prompt,
+                      caution_flags, filter_items, validate_picks)
 
 TTL_SCREEN_PICKS = 1800
 _screen_pick_locks = {}
@@ -888,15 +917,33 @@ PICK_SYSTEM = ("당신은 개인 투자자에게 조건 검색 결과를 정리�
                "없는 사실을 지어내지 마세요. 오른다·내린다를 예측하거나 매수·매도를 권하지 마세요. 유효한 JSON만 출력하세요.")
 
 
+def _rule_picks(items: list, n: int) -> list:
+    """AI 없이 숫자만으로 만든 추천 카드 (스타일 필터로 후보가 적거나, AI를 못 쓸 때)"""
+    return [{"ticker": it["ticker"], "name": it["name"], "exchange": it["exchange"], "price": it["price"],
+             "change_rate": it.get("change_rate"), "cap_text": it["cap_text"], "per": it.get("per"), "pbr": it.get("pbr"),
+             "roe": it.get("roe"), "rev_growth": it.get("rev_growth"), "ni_growth": it.get("ni_growth"),
+             "reason": _sh.rule_reason(it) if it.get("style_results") else _rule_reason_plain(it), "risk": None,
+             "flags": caution_flags(it), **({"style_results": it["style_results"]} if it.get("style_results") else {})}
+            for it in items[:n]]
+
+
+def _rule_reason_plain(it: dict) -> str:
+    """스타일 필터 없이 AI도 못 쓸 때: 이 카테고리 조건을 채운 종목이라는 사실과 핵심 숫자"""
+    text = _sh.rule_reason(it)
+    return text.replace("켜 둔 투자 스타일 기준을 모두 통과했어요", "이 카테고리 조건을 채웠어요")
+
+
 @app.get("/api/screens/{screen_id}/picks")
 async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "all",
-                           min_price: float | None = None, max_price: float | None = None):
-    """카테고리 결과 중 현재 필터에 남은 후보에서 AI가 균형 잡힌 5종목을 고름 (30분 캐시)"""
+                           min_price: float | None = None, max_price: float | None = None, styles: str = ""):
+    """카테고리 결과 중 현재 필터에 남은 후보에서 AI가 균형 잡힌 5종목을 고름 (30분 캐시).
+    styles를 주면 켜 둔 투자 스타일을 전부 합격한 종목만 후보로 삼음"""
     if screen_id not in _SCREENS:
         return {"error": "없는 카테고리예요."}
     if size not in ("all", "large", "mid", "small") or exchange not in ("all", "KOSPI", "KOSDAQ"):
         return {"error": "필터 값이 올바르지 않아요."}
-    key = ("screen-picks", screen_id, size, exchange, min_price, max_price)
+    ids = [x for x in dict.fromkeys(i.strip() for i in styles.split(",")) if x in _sh.STYLE_BY_ID]
+    key = ("screen-picks", screen_id, size, exchange, min_price, max_price, tuple(ids))
     hit = detail_cache.get(key)
     if hit is not None:
         return hit
@@ -909,6 +956,20 @@ async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "a
             return hit
         res = apply_screen(universe, screen_id)
         items = filter_items(res["items"], size, exchange, min_price, max_price)
+        gate = None
+        if ids:
+            # 켜 둔 투자 스타일을 전부 합격한 종목만 남김 (카테고리 표의 지표로 판정, 52주 고가·20일선 기준은 '정보 없음')
+            pool_n = len(items)
+            items, rejected = _sh.split_style_gate(items, ids, _sh.metrics_from_item)
+            gate = {"styles": [{"id": i, "name": _sh.STYLE_BY_ID[i]["name"]} for i in ids], "pool": pool_n, "passed": len(items),
+                    "near_miss": _sh.near_misses(rejected)}
+            if not items:
+                return detail_cache.set(key, {"picks": [], "candidates": 0, "style_gate": gate}, 300)
+            if len(items) < PICK_MIN_CANDIDATES:
+                # 후보가 적으면 고를 필요 없이 통과한 종목을 그대로 보여줌 (AI 호출 없이 숫자로 만든 이유)
+                picks = _rule_picks(items, PICK_COUNT)
+                return detail_cache.set(key, {"picks": picks, "candidates": len(items), "style_gate": gate, "ai": False,
+                                              "generated_at": time.strftime("%Y-%m-%d %H:%M")}, TTL_SCREEN_PICKS)
         if len(items) < PICK_MIN_CANDIDATES:
             return detail_cache.set(key, {"picks": [], "reason": "후보가 적어서 고르지 않았어요.", "candidates": len(items)}, 300)
         candidates = items[:PICK_CANDIDATES]
@@ -928,10 +989,17 @@ async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "a
                 break
             await asyncio.sleep(2)
         if not picks:
-            if limited:
-                return {"error": "AI 무료 사용량(하루 한도)을 거의 다 써서 지금은 고를 수 없어요. 한도가 풀리면 다시 시도해 주세요."}
-            return {"error": "AI가 종목을 고르지 못했어요. 잠시 후 다시 시도해 주세요."}
-        return detail_cache.set(key, {"picks": picks, "candidates": len(candidates),
+            # AI를 못 쓰면(하루 한도·형식 오류) 빈 화면 대신 숫자 기준 상위 종목을 그대로 보여줌 (오래 캐시하지 않음)
+            note = ("AI 무료 사용량(하루 한도)을 거의 다 써서, AI 없이 이 카테고리의 핵심 지표 순으로 보여줘요." if limited
+                    else "AI가 종목을 고르지 못해, AI 없이 이 카테고리의 핵심 지표 순으로 보여줘요.")
+            return detail_cache.set(key, {"picks": _rule_picks(candidates, PICK_COUNT), "candidates": len(candidates),
+                                          "style_gate": gate, "ai": False, "ai_note": note,
+                                          "generated_at": time.strftime("%Y-%m-%d %H:%M")}, 120)
+        by_ticker = {c["ticker"]: c.get("style_results") for c in candidates}
+        for p in picks:
+            if by_ticker.get(p["ticker"]):
+                p["style_results"] = by_ticker[p["ticker"]]
+        return detail_cache.set(key, {"picks": picks, "candidates": len(candidates), "style_gate": gate, "ai": True,
                                       "generated_at": time.strftime("%Y-%m-%d %H:%M")}, TTL_SCREEN_PICKS)
 
 
@@ -1182,3 +1250,21 @@ async def styles_evaluate_api(tickers: str = "", styles: str = ""):
                 "styles": _sh.evaluate_many(ids, m)}
 
     return {"items": list(await asyncio.gather(*(one(t) for t in items))), "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+# ──────────────────────────────────────────────────────────────
+# 검색창 자동완성: 글자를 치면 국내·미국 종목 후보 (stock_search.py)
+# ──────────────────────────────────────────────────────────────
+from stock_search import clean_query, search_stocks
+
+TTL_SEARCH = 300
+
+
+@app.get("/api/search")
+async def search_api(q: str = ""):
+    """종목 검색. 한글 이름·영문 이름·티커·종목 코드로 찾음 (5분 캐시, 네이버가 안 되면 내 종목 목록으로 대체)"""
+    q = clean_query(q)
+    if not q:
+        return {"items": []}
+    items = await _cached(("search", q.lower()), TTL_SEARCH, search_stocks, q, 8)
+    return {"q": q, "items": items}

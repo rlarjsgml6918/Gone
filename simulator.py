@@ -19,6 +19,9 @@ MAX_TRADES_KEPT = 300     # 거래 내역은 최근 300건만 보관
 ACCOUNT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "sim_account.json")
 
 
+DUPLICATE_WINDOW_SEC = 4.0     # 같은 종목·같은 방향·같은 수량의 주문이 이 시간 안에 또 들어오면 실수로 보고 막음
+
+
 class OrderError(ValueError):
     """주문을 받을 수 없을 때 (사용자에게 그대로 보여 줄 한국어 메시지)"""
 
@@ -64,8 +67,19 @@ def price_krw(price: float, market: str, fx: float) -> float:
     return price * fx if market == "US" else price
 
 
-def buy(acct: dict, *, ticker: str, name: str, market: str, qty: int, price: float, fx: float) -> dict:
+def check_duplicate(acct: dict, side: str, ticker: str, qty: int, now: float | None = None) -> None:
+    """버튼을 두 번 누르거나 화면이 안 바뀌어 한 번 더 누른 실수를 막음: 방금(몇 초 안에) 똑같은 주문이 체결됐으면 거절"""
+    now = time.time() if now is None else now
+    for t in reversed(acct["trades"]):
+        if now - t.get("ts", 0) > DUPLICATE_WINDOW_SEC:
+            break
+        if t["side"] == side and t["ticker"] == ticker and t["qty"] == qty:
+            raise OrderError("방금 똑같은 주문이 체결됐어요. 같은 주문이 두 번 들어가는 걸 막았어요. 정말 한 번 더 하시려면 잠시 뒤에 눌러 주세요.")
+
+
+def buy(acct: dict, *, ticker: str, name: str, market: str, qty: int, price: float, fx: float, now: float | None = None) -> dict:
     """시장가 매수. 계좌를 바로 고치고 체결 내역을 돌려줌"""
+    check_duplicate(acct, "buy", ticker, qty, now)
     if not isinstance(qty, int) or qty < 1:
         raise OrderError("수량은 1주 이상의 정수로 입력해 주세요.")
     if not price or price <= 0:
@@ -80,11 +94,12 @@ def buy(acct: dict, *, ticker: str, name: str, market: str, qty: int, price: flo
     pos["qty"] += qty
     pos["cost_krw"] += total          # 매입 원가에는 수수료도 포함
     pos["name"] = name
-    return _record(acct, "buy", ticker, name, market, qty, price, fx, gross, fee, 0.0, None)
+    return _record(acct, "buy", ticker, name, market, qty, price, fx, gross, fee, 0.0, None, now)
 
 
-def sell(acct: dict, *, ticker: str, qty: int, price: float, fx: float) -> dict:
+def sell(acct: dict, *, ticker: str, qty: int, price: float, fx: float, now: float | None = None) -> dict:
     """시장가 매도. 평균 매입 원가 기준으로 실현손익을 계산"""
+    check_duplicate(acct, "sell", ticker, qty, now)
     pos = acct["positions"].get(ticker)
     if not pos or pos["qty"] <= 0:
         raise OrderError("보유하지 않은 종목이에요.")
@@ -108,11 +123,11 @@ def sell(acct: dict, *, ticker: str, qty: int, price: float, fx: float) -> dict:
     name = pos["name"]
     if pos["qty"] == 0:
         del acct["positions"][ticker]
-    return _record(acct, "sell", ticker, name, market, qty, price, fx, gross, fee, tax, pnl)
+    return _record(acct, "sell", ticker, name, market, qty, price, fx, gross, fee, tax, pnl, now)
 
 
-def _record(acct, side, ticker, name, market, qty, price, fx, gross, fee, tax, pnl) -> dict:
-    t = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "side": side, "ticker": ticker, "name": name, "market": market,
+def _record(acct, side, ticker, name, market, qty, price, fx, gross, fee, tax, pnl, now=None) -> dict:
+    t = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "ts": round(time.time() if now is None else now, 2), "side": side, "ticker": ticker, "name": name, "market": market,
          "qty": qty, "price": price, "fx": fx if market == "US" else None, "gross_krw": round(gross), "fee_krw": round(fee),
          "tax_krw": round(tax), "pnl_krw": None if pnl is None else round(pnl)}
     acct["trades"].append(t)

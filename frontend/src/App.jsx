@@ -175,7 +175,7 @@ export function App() {
             </span>
           </button>
           <div className="min-w-0 flex-1 max-w-xl">
-            <SearchBar keyword={keyword} setKeyword={setKeyword} onSearch={handleSearch} isLoading={isLoading} />
+            <SearchBar keyword={keyword} setKeyword={setKeyword} onSearch={handleSearch} isLoading={isLoading} onPickStock={setSelectedStock} />
           </div>
         </div>
 

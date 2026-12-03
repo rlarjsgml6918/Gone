@@ -302,3 +302,73 @@ METRIC_KEYS = ("price", "change_rate", "cap_krw", "per", "pbr", "roe", "debt_rat
 
 def public_metrics(m: dict) -> dict:
     return {k: clean_number(m.get(k)) for k in METRIC_KEYS}
+
+
+# ───────────────────────────── 추천 거르기: 켜 둔 스타일을 '전부' 합격한 종목만 ─────────────────────────────
+
+def all_fit(results: list) -> bool:
+    """추천 거르기용 '전부 합격': 켜 둔 스타일이 하나 이상이고, 모든 스타일이 '후보로 살펴볼 만해요(fit)'이면서
+    **미달한 기준이 하나도 없을 때만** True. (스타일 판정 자체는 기준의 80%만 통과해도 fit이지만, 여기서는 그보다 엄격함)
+    판단 어려움·지켜보기·건너뛰기가 하나라도 있으면 False. 값이 없어 확인 못 한 기준은 미달로 치지 않고 화면에 '정보 없음'으로 보임"""
+    return bool(results) and all(r["verdict"] == "fit" and not r["failed"] for r in results)
+
+
+def metrics_from_item(it: dict) -> dict:
+    """주식 카테고리 결과 항목(screener.apply_screen의 items) → 스타일 판정용 지표.
+    52주 고가·20일선 같은 값은 없으니 그 기준은 '정보 없음'으로 처리됨"""
+    m = dict(it)
+    m["cap_krw"] = it.get("cap")
+    return finish(m)
+
+
+def gate_summary(results: list) -> list:
+    """화면에 보여 줄 스타일별 결과 요약 (기준 목록은 빼고)"""
+    return [{"id": r["id"], "name": r["name"], "verdict": r["verdict"], "label": r["label"], "passed": r["passed"],
+             "counted": r["counted"], "total": r["total"]} for r in results]
+
+
+def split_style_gate(items: list, style_ids: list, get_metrics) -> tuple:
+    """items를 (전부 합격한 것, 탈락한 것)으로 나눔. 둘 다 style_results를 붙이고, 탈락한 것에는 미달 기준(missing)도 붙임.
+    get_metrics(item) → 지표 dict, 못 구하면 None(그 종목은 확인할 수 없으니 둘 다에서 제외)"""
+    kept, rejected = [], []
+    for it in items:
+        m = get_metrics(it)
+        if m is None:
+            continue
+        results = evaluate_many(style_ids, m)
+        summary = gate_summary(results)
+        if all_fit(results):
+            kept.append({**it, "style_results": summary})
+        else:
+            # 미달한 기준을 스타일별로 모음 (미달 기준은 없는데 판정이 fit이 아닌 경우(정보 부족 등)는 판정 이름을 대신 적음)
+            missing = [f"{r['name']}: {label}" for r in results
+                       for label in (r["failed"][:2] or ([] if r["verdict"] == "fit" else [r["label"]]))]
+            ratio = sum(r["passed"] for r in results) / max(1, sum(r["counted"] for r in results))
+            rejected.append({**it, "style_results": summary, "missing": missing[:4], "pass_ratio": round(ratio, 2)})
+    return kept, rejected
+
+
+def apply_style_gate(items: list, style_ids: list, get_metrics) -> list:
+    """items 중 켜 둔 스타일을 전부 통과한 것만 돌려줌 (split_style_gate의 합격 쪽)"""
+    return split_style_gate(items, style_ids, get_metrics)[0]
+
+
+def near_misses(rejected: list, name_key: str = "name", n: int = 3) -> list:
+    """탈락한 종목 중 기준을 가장 많이 채운 n개와, 무엇이 모자란지 (빈 결과일 때 이유를 알려 주는 용도)"""
+    top = sorted(rejected, key=lambda r: -r.get("pass_ratio", 0))[:n]
+    return [{"ticker": r.get("ticker"), "name": r.get(name_key) or r.get("name") or r.get("display_name"),
+             "pass_ratio": r.get("pass_ratio"), "missing": r.get("missing", [])} for r in top]
+
+
+def rule_reason(it: dict) -> str:
+    """AI를 쓰지 않을 때(스타일 필터로 후보가 적을 때) 보여 줄 한 줄 이유: 실제 숫자만"""
+    parts = []
+    if it.get("per") is not None:
+        parts.append(f"PER {it['per']:.1f}배")
+    if it.get("roe") is not None:
+        parts.append(f"ROE {it['roe']:.1f}%")
+    if it.get("rev_growth") is not None:
+        parts.append(f"매출 성장 {it['rev_growth']:+.1f}%")
+    if it.get("debt_ratio") is not None:
+        parts.append(f"부채비율 {it['debt_ratio']:.0f}%")
+    return (" · ".join(parts) + " — " if parts else "") + "켜 둔 투자 스타일 기준을 모두 통과했어요"
