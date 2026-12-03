@@ -44,33 +44,33 @@ export function InvestorFlow({ onSelectStock }) {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" aria-busy={loading}>
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full text-sm sm:min-w-[640px]">
           <caption className="sr-only">{label} 순위</caption>
           <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
             <tr>
-              <th scope="col" className="w-14 px-3 py-2.5 text-left font-semibold">순위</th>
+              <th scope="col" className="hidden w-14 px-3 py-2.5 text-left font-semibold sm:table-cell">순위</th>
               <th scope="col" className="px-3 py-2.5 text-left font-semibold">종목</th>
-              <th scope="col" className="px-3 py-2.5 text-right font-semibold">현재가</th>
+              <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold sm:table-cell">현재가</th>
               <th scope="col" className="px-3 py-2.5 text-right font-semibold">등락률</th>
               <th scope="col" className="px-3 py-2.5 text-right font-semibold">외국인</th>
               <th scope="col" className="px-3 py-2.5 text-right font-semibold">기관</th>
-              <th scope="col" className="px-3 py-2.5 text-right font-semibold">연속</th>
+              <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold sm:table-cell">연속</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && !rows.length && [...Array(6)].map((_, i) => <tr key={i} aria-hidden="true"><td colSpan={7} className="px-3 py-3"><div className="h-5 animate-pulse rounded bg-slate-100" /></td></tr>)}
             {rows.map((x, i) => (
               <tr key={x.ticker} className="cursor-pointer hover:bg-slate-50" onClick={() => onSelectStock({ ticker: x.ticker, name: x.name })}>
-                <td className="px-3 py-2.5 tabular-nums text-slate-600">{i + 1}</td>
+                <td className="hidden px-3 py-2.5 tabular-nums text-slate-600 sm:table-cell">{i + 1}</td>
                 <td className="px-3 py-2.5">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onSelectStock({ ticker: x.ticker, name: x.name }); }}
                           className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{x.name}</button>
                 </td>
-                <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900">{x.price_text}</td>
+                <td className="hidden px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900 sm:table-cell">{x.price_text}</td>
                 <td className="px-3 py-2.5 text-right"><RateText rate={x.change_rate} /></td>
                 <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${tone(x.foreign_krw)}`}>{won(x.foreign_krw)}</td>
                 <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${tone(x.organ_krw)}`}>{won(x.organ_krw)}</td>
-                <td className="px-3 py-2.5 text-right text-xs text-slate-600">
+                <td className="hidden px-3 py-2.5 text-right text-xs text-slate-600 sm:table-cell">
                   {view.startsWith('organ') ? streakText(x.organ_streak) : streakText(x.foreign_streak)}
                 </td>
               </tr>

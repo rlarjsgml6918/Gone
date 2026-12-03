@@ -4,9 +4,10 @@ import { changeTone, formatChange, formatPrice, TONE_TEXT } from '../../utils/fo
 import { useQuotes } from '../../utils/useQuotes';
 import { addWatch, toggleWatch, useWatchlist } from '../../utils/watchlist';
 import { EmptyState, PageHeader } from './PageHeader';
+import { StyleAdvice } from '../StyleAdvice';
 
 /** 내 관심목록: 별(★)로 담은 종목의 현재가. 이 브라우저에만 저장돼요 */
-export function WatchlistPage({ onSelectStock, onAlert }) {
+export function WatchlistPage({ onSelectStock, onAlert, onGoStyles }) {
   const list = useWatchlist();
   const { quotes, error, updatedAt } = useQuotes(list.map((w) => w.ticker));
   const [q, setQ] = useState('');
@@ -48,7 +49,7 @@ export function WatchlistPage({ onSelectStock, onAlert }) {
         <EmptyState title="아직 담은 종목이 없어요">추천 카드나 종목 상세 화면의 ☆를 눌러 담아 보세요.</EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full text-sm sm:min-w-[520px]">
             <caption className="sr-only">관심 종목 현재가</caption>
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
               <tr>
@@ -87,6 +88,7 @@ export function WatchlistPage({ onSelectStock, onAlert }) {
           {error || (updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 1분마다 갱신` : '시세를 불러오는 중…')}
         </p>
       )}
+      {list.length > 0 && <StyleAdvice list={list} onSelectStock={onSelectStock} onGoStyles={onGoStyles} />}
     </section>
   );
 }

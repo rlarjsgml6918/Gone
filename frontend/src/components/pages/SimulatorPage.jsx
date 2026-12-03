@@ -112,7 +112,7 @@ function OrderPanel({ account, draft, onDone }) {
 
   const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200';
   return (
-    <aside aria-label="주문하기" className="rounded-xl border border-slate-200 bg-white p-4 lg:sticky lg:top-40">
+    <aside id="sim-order" aria-label="주문하기" className="order-first scroll-mt-40 rounded-xl border border-slate-200 bg-white p-4 lg:order-none lg:sticky lg:top-40">
       <h3 className="font-bold text-slate-900">가상 주문</h3>
       <form onSubmit={search} className="mt-3 flex gap-2">
         <label htmlFor="sim-q" className="sr-only">종목 이름 또는 티커</label>
@@ -178,15 +178,15 @@ function Positions({ v, visit, onSelectStock, onTrade }) {
   }
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full min-w-[720px] text-sm">
+      <table className="w-full text-sm md:min-w-[720px]">
         <caption className="sr-only">보유 종목</caption>
         <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
           <tr>
             <th scope="col" className="px-3 py-2.5 text-left font-semibold">종목</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-semibold">현재가</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-semibold">오늘</th>
-            {visit?.since && <th scope="col" className="px-3 py-2.5 text-right font-semibold">지난 접속 후</th>}
-            <th scope="col" className="px-3 py-2.5 text-right font-semibold">평가금액</th>
+            <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold md:table-cell">현재가</th>
+            <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold md:table-cell">오늘</th>
+            {visit?.since && <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold md:table-cell">지난 접속 후</th>}
+            <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold md:table-cell">평가금액</th>
             <th scope="col" className="px-3 py-2.5 text-right font-semibold">평가손익</th>
             <th scope="col" className="px-3 py-2.5 text-right font-semibold"><span className="sr-only">주문</span></th>
           </tr>
@@ -203,14 +203,15 @@ function Positions({ v, visit, onSelectStock, onTrade }) {
                     <span className="text-[11px] text-slate-500" aria-hidden="true">{p.market === 'US' ? '🇺🇸' : '🇰🇷'}</span>
                   </div>
                   <p className="text-xs tabular-nums text-slate-500">{p.qty.toLocaleString('ko-KR')}주 · 평균 {won(p.avg_cost_krw)}</p>
+                  <p className="mt-0.5 text-xs tabular-nums text-slate-600 md:hidden">{p.price == null ? '—' : native(p.price, p.market)} · 오늘 <span className={`font-semibold ${tone(p.change_rate)}`}>{signedPct(p.change_rate)}</span>{p.value_krw != null && ` · ${won(p.value_krw)}`}</p>
                 </td>
-                <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-900">{p.price == null ? '—' : native(p.price, p.market)}</td>
-                <td className={`px-3 py-3 text-right tabular-nums ${tone(p.change_rate)}`}>
+                <td className="hidden px-3 py-3 text-right font-semibold tabular-nums text-slate-900 md:table-cell">{p.price == null ? '—' : native(p.price, p.market)}</td>
+                <td className={`hidden px-3 py-3 text-right tabular-nums md:table-cell ${tone(p.change_rate)}`}>
                   <span className="font-semibold">{signedPct(p.change_rate)}</span>
                   {p.day_change_krw != null && <span className="block text-xs">{signedWon(p.day_change_krw)}</span>}
                 </td>
-                {visit?.since && <td className={`px-3 py-3 text-right font-semibold tabular-nums ${tone(ch)}`}>{ch == null ? '—' : signedPct(ch)}</td>}
-                <td className="px-3 py-3 text-right tabular-nums text-slate-800">{p.value_krw == null ? '—' : won(p.value_krw)}</td>
+                {visit?.since && <td className={`hidden px-3 py-3 text-right font-semibold tabular-nums md:table-cell ${tone(ch)}`}>{ch == null ? '—' : signedPct(ch)}</td>}
+                <td className="hidden px-3 py-3 text-right tabular-nums text-slate-800 md:table-cell">{p.value_krw == null ? '—' : won(p.value_krw)}</td>
                 <td className={`px-3 py-3 text-right tabular-nums ${tone(p.pnl_krw)}`}>
                   <span className="font-bold">{p.pnl_krw == null ? '—' : signedWon(p.pnl_krw)}</span>
                   <span className="block text-xs font-semibold">{signedPct(p.pnl_rate)}</span>
@@ -301,25 +302,25 @@ function History({ trades }) {
     <section aria-labelledby="hist-title" className="mt-6">
       <h3 id="hist-title" className="mb-2 text-lg font-bold text-slate-900">거래 내역</h3>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[620px] text-sm">
+        <table className="w-full text-sm md:min-w-[620px]">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
             <tr>
-              <th scope="col" className="px-3 py-2 text-left font-semibold">시각</th>
+              <th scope="col" className="hidden px-3 py-2 text-left font-semibold md:table-cell">시각</th>
               <th scope="col" className="px-3 py-2 text-left font-semibold">구분</th>
               <th scope="col" className="px-3 py-2 text-left font-semibold">종목</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">수량 · 가격</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">수수료·세금</th>
+              <th scope="col" className="hidden px-3 py-2 text-right font-semibold md:table-cell">수량 · 가격</th>
+              <th scope="col" className="hidden px-3 py-2 text-right font-semibold md:table-cell">수수료·세금</th>
               <th scope="col" className="px-3 py-2 text-right font-semibold">실현손익</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {trades.map((t) => (
               <tr key={t.at + t.ticker + t.side}>
-                <td className="px-3 py-2 text-xs tabular-nums text-slate-500">{t.at.slice(5, 16)}</td>
+                <td className="hidden px-3 py-2 text-xs tabular-nums text-slate-500 md:table-cell">{t.at.slice(5, 16)}</td>
                 <td className={`px-3 py-2 font-bold ${t.side === 'buy' ? 'text-red-600' : 'text-blue-600'}`}>{t.side === 'buy' ? '매수' : '매도'}</td>
-                <td className="px-3 py-2 font-semibold text-slate-900">{t.name}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{t.qty}주 · {native(t.price, t.market)}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-slate-600">{won(t.fee_krw + t.tax_krw)}</td>
+                <td className="px-3 py-2 font-semibold text-slate-900">{t.name}<span className="block text-xs font-normal tabular-nums text-slate-500 md:hidden">{t.at.slice(5, 16)} · {t.qty}주 · {native(t.price, t.market)}</span></td>
+                <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{t.qty}주 · {native(t.price, t.market)}</td>
+                <td className="hidden px-3 py-2 text-right tabular-nums text-slate-600 md:table-cell">{won(t.fee_krw + t.tax_krw)}</td>
                 <td className={`px-3 py-2 text-right font-semibold tabular-nums ${tone(t.pnl_krw)}`}>{t.pnl_krw == null ? '—' : signedWon(t.pnl_krw)}</td>
               </tr>
             ))}
@@ -397,7 +398,7 @@ export function SimulatorPage({ draft, onSelectStock }) {
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <h3 className="mb-2 text-lg font-bold text-slate-900">보유 종목</h3>
-          <Positions v={account} visit={visit} onSelectStock={onSelectStock} onTrade={setOrderDraft} />
+          <Positions v={account} visit={visit} onSelectStock={onSelectStock} onTrade={(p) => { setOrderDraft(p); document.getElementById('sim-order')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           {account.positions.length > 0 && <Advice tickersKey={tickersKey} onSelectStock={onSelectStock} />}
           <History trades={trades} />
         </div>

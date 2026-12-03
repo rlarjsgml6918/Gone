@@ -154,3 +154,18 @@ export function fetchSimAdvice(signal) {
 export function fetchSimAdviceSummary(signal) {
   return getJson('/api/sim/advice/summary', {}, signal);
 }
+
+/** 종목 상세: '이 회사는 무슨 회사인가요?' 소개 (한국어 문장 목록) */
+export function fetchStockProfile(ticker, signal) {
+  return getJson('/api/stock/profile', { ticker }, signal);
+}
+
+/** 투자 스타일 헬퍼 소개 목록 */
+export function fetchStyles(signal) {
+  return getJson('/api/styles', {}, signal);
+}
+
+/** 관심 종목을 켜 둔 투자 스타일 기준으로 점검 */
+export function fetchStyleEvaluation(tickers, styles, signal) {
+  return getJson('/api/styles/evaluate', { tickers: tickers.join(','), styles: styles.join(',') }, signal);
+}

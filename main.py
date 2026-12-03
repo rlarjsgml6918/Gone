@@ -702,7 +702,7 @@ async def quotes_api(tickers: str = ""):
         mk = market_of(t)
         if mk is None:
             return t, {"price": None, "change_rate": None, "market": None}
-        q = await _cached(("quote", t), TTL_QUOTE, fetch_price, t, mk)
+        q = await _cached(("qsimple", t), TTL_QUOTE, fetch_price, t, mk)   # ("quote", …)는 상세 화면의 시세·지표 캐시와 모양이 달라 쓰면 안 됨
         return t, {"price": q.get("current_price"), "change_rate": q.get("change_rate"), "market": mk}
 
     return {"quotes": dict(await asyncio.gather(*(one(t) for t in items))),
@@ -1117,3 +1117,68 @@ async def _cached_async(key, ttl, make):
     if hit is not None:
         return hit
     return detail_cache.set(key, await make(), ttl)
+
+
+# ──────────────────────────────────────────────────────────────
+# 종목 소개(회사 설명) · 투자 스타일 헬퍼 (company_profile.py, style_helpers.py)
+# ──────────────────────────────────────────────────────────────
+import company_profile as _cprofile
+import style_helpers as _sh
+
+TTL_PROFILE = 7 * 24 * 3600
+TTL_STYLE_METRICS = 6 * 3600
+STYLE_TICKERS_MAX = 20
+
+
+@app.get("/api/stock/profile")
+async def stock_profile(ticker: str = ""):
+    """종목을 눌렀을 때 보여 줄 '이 회사는?' 소개 (한국어, 7일 캐시)"""
+    ticker = ticker.strip().upper()
+    mk = market_of(ticker)
+    if mk is None:
+        return {"error": "티커를 확인해 주세요."}
+    key = ("profile", ticker)
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    try:
+        prof = await asyncio.to_thread(_cprofile.get_profile, ticker, mk)
+    except Exception as e:
+        print(f"⚠️ 회사 소개 조회 실패({ticker}): {e}")
+        prof = None
+    if prof is None:
+        return detail_cache.set(key, {"ticker": ticker, "sentences": []}, 600)   # 못 찾은 결과는 짧게만 기억
+    return detail_cache.set(key, {"ticker": ticker, **prof}, TTL_PROFILE)
+
+
+@app.get("/api/styles")
+async def styles_api():
+    """투자 스타일 헬퍼 소개 (이름, 철학, 보는 기준)"""
+    return {"styles": _sh.styles_catalog()}
+
+
+@app.get("/api/styles/evaluate")
+async def styles_evaluate_api(tickers: str = "", styles: str = ""):
+    """관심 종목을 켜 둔 투자 스타일 기준으로 점검. 지표는 종목별 6시간 캐시, 판정은 코드가 계산 (AI 호출 없음)"""
+    ids = [s for s in dict.fromkeys(x.strip() for x in styles.split(",")) if s in _sh.STYLE_BY_ID]
+    items = [t for t in dict.fromkeys(x.strip().upper() for x in tickers.split(",")) if market_of(t)][:STYLE_TICKERS_MAX]
+    if not ids:
+        return {"error": "켜져 있는 투자 스타일이 없어요."}
+    if not items:
+        return {"items": []}
+    fx = await usd_krw_rate()
+    sem = asyncio.Semaphore(4)       # yfinance·네이버를 한꺼번에 너무 두드리지 않게
+
+    async def one(t):
+        mk = market_of(t)
+        async with sem:
+            try:
+                args = (t,) if mk == "KR" else (t, fx)
+                m = await _cached(("style-metrics", t), TTL_STYLE_METRICS, _sh.kr_metrics if mk == "KR" else _sh.us_metrics, *args)
+            except Exception as e:
+                print(f"⚠️ 스타일 지표 조회 실패({t}): {e}")
+                return {"ticker": t, "market": mk, "error": "재무 정보를 가져오지 못했어요."}
+        return {"ticker": t, "market": mk, "name": m.get("name"), "metrics": _sh.public_metrics(m),
+                "styles": _sh.evaluate_many(ids, m)}
+
+    return {"items": list(await asyncio.gather(*(one(t) for t in items))), "generated_at": time.strftime("%Y-%m-%d %H:%M")}

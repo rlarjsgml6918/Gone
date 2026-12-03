@@ -8,7 +8,7 @@ import { RankingBoard } from './components/market/RankingBoard';
 import { ScreenerPage } from './components/pages/ScreenerPage';
 import { SimulatorPage } from './components/pages/SimulatorPage';
 import { PriceBandFilter } from './components/PriceBandFilter';
-import { MainNav } from './components/MainNav';
+import { MainNav, MobileMenu } from './components/MainNav';
 import { MarketClock } from './components/MarketClock';
 import { WatchlistPage } from './components/pages/WatchlistPage';
 import { NewsPage } from './components/pages/NewsPage';
@@ -16,6 +16,7 @@ import { EducationPage } from './components/pages/EducationPage';
 import { AlertsPage } from './components/pages/AlertsPage';
 import { CalendarPage } from './components/pages/CalendarPage';
 import { AboutPage, InsidersPage } from './components/pages/MorePages';
+import { StylesPage } from './components/pages/StylesPage';
 import { PRICE_BANDS, inBand } from './utils/priceBand';
 import { useAlertWatcher } from './utils/useAlertWatcher';
 import { useAlerts } from './utils/watchlist';
@@ -154,13 +155,14 @@ export function App() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         {/* 맨 위 줄: 현재 시각과 한국·미국 장 상태 (왼쪽 상단) */}
         <div className="border-b border-slate-100 bg-slate-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1">
             <MarketClock />
           </div>
         </div>
 
-        {/* 로고 · 검색 */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-3 sm:gap-6">
+        {/* 메뉴(모바일) · 로고 · 검색 */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-6">
+          <MobileMenu view={view} onChange={go} alertBadge={newAlerts} />
           <button
             type="button"
             onClick={goHome}
@@ -177,15 +179,15 @@ export function App() {
           </div>
         </div>
 
-        {/* 주요 메뉴 */}
-        <div className="border-t border-slate-100">
+        {/* 주요 메뉴 (컴퓨터·태블릿 화면. 모바일은 위의 ☰ 메뉴를 씀) */}
+        <div className="hidden border-t border-slate-100 sm:block">
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <MainNav view={view} onChange={go} alertBadge={newAlerts} />
           </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {error && (
           <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-start gap-3">
             <div className="flex-1 min-w-0">
@@ -239,13 +241,14 @@ export function App() {
 
         {view === 'screener' && <ScreenerPage onSelectStock={setSelectedStock} />}
         {view === 'simulator' && <SimulatorPage key={simDraft?.ticker || 'sim'} draft={simDraft} onSelectStock={setSelectedStock} />}
-        {view === 'watchlist' &&<WatchlistPage onSelectStock={setSelectedStock} onAlert={goAlert} />}
+        {view === 'watchlist' &&<WatchlistPage onSelectStock={setSelectedStock} onAlert={goAlert} onGoStyles={() => go('styles')} />}
         {view === 'news' && <NewsPage />}
         {view === 'education' && <EducationPage />}
         {view === 'alerts' && <AlertsPage key={alertDraft?.ticker || 'new'} draft={alertDraft} />}
         {view === 'calendar' && <CalendarPage />}
         {view === 'insiders' && <InsidersPage onSelectStock={setSelectedStock} />}
         {view === 'about' && <AboutPage />}
+        {view === 'styles' && <StylesPage onGoWatchlist={() => go('watchlist')} />}
       </main>
 
       {/* 종목 상세 모달 (key로 종목이 바뀌면 내부 상태 초기화) */}

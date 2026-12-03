@@ -47,7 +47,7 @@ function MarketChip({ m, now }) {
 
   return (
     <li title={notes} role="timer" aria-label={`${m.name} ${m.label}, ${what} ${formatLeft(left)}. ${notes}`}
-        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs">
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs">
       <span aria-hidden="true">{flag}</span>
       <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 font-bold ${BADGE[m.status] || BADGE.closed}`}>
         {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
@@ -102,8 +102,8 @@ export function MarketClock() {
 
   const nowDate = new Date(now);
   return (
-    <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="inline-flex items-baseline gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs text-white tabular-nums">
+    <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-nowrap items-center gap-x-2 overflow-x-auto whitespace-nowrap sm:flex-wrap sm:gap-y-1 sm:whitespace-normal [scrollbar-width:none]">
+      <p className="inline-flex shrink-0 items-baseline gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs text-white tabular-nums">
         <span aria-hidden="true">🕐</span>
         <span className="font-bold">{kstTime.format(nowDate)}</span>
         <span className="text-slate-300">{kstDate.format(nowDate)} · 뉴욕 {nyTime.format(nowDate)}</span>

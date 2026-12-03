@@ -9,6 +9,7 @@ import { SkeletonBlock } from './Skeleton';
 import { ChartSignals } from './ChartSignals';
 import { StockAnalysis } from './StockAnalysis';
 import { StarButton } from '../StarButton';
+import { CompanyProfile } from './CompanyProfile';
 
 const PERIODS = [
   ['1d', '1일'], ['5d', '5일'], ['1m', '1개월'], ['6m', '6개월'], ['ytd', 'YTD'], ['1y', '1년'],
@@ -187,6 +188,10 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
             </span>
           </div>
         </header>
+
+        <div className="px-4 pt-4 sm:px-7 sm:pt-6">
+          <CompanyProfile ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />
+        </div>
 
         {/* 데스크톱: [차트 | 관련 종목] / [뉴스 | (관련 종목 계속)]
             모바일: 차트 → 관련 종목 → 뉴스 순서로 쌓임 */}

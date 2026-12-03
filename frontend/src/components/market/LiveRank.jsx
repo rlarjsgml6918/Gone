@@ -39,7 +39,7 @@ export function LiveRank({ onSelectStock }) {
   const flash = data?.flash ?? {};
 
   const shown = hover && items.find((r) => r.ticker === hover.ticker) ? hover : items[0] ?? null;
-  const th = 'px-3 py-2.5 font-semibold';
+  const th = 'px-2 py-2.5 sm:px-3 font-semibold';
 
   return (
     <div>
@@ -61,16 +61,16 @@ export function LiveRank({ onSelectStock }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" aria-busy={loading}>
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full text-sm sm:min-w-[640px]">
             <caption className="sr-only">실시간 종목 순위</caption>
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
               <tr>
-                <th scope="col" className={`${th} w-14 text-left`}>순위</th>
+                <th scope="col" className={`${th} w-8 text-left sm:w-14`}>순위</th>
                 <th scope="col" className={`${th} text-left`}>종목</th>
                 <th scope="col" className={`${th} text-right`}>현재가</th>
-                <th scope="col" className={`${th} text-right`}>등락률</th>
-                <th scope="col" className={`${th} text-right`}>거래대금</th>
-                <th scope="col" className={`${th} text-right`}>시가총액</th>
+                <th scope="col" className={`${th} hidden text-right sm:table-cell`}>등락률</th>
+                <th scope="col" className={`${th} hidden text-right sm:table-cell`}>거래대금</th>
+                <th scope="col" className={`${th} hidden text-right sm:table-cell`}>시가총액</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -84,27 +84,27 @@ export function LiveRank({ onSelectStock }) {
                   onClick={() => onSelectStock({ ticker: r.ticker, name: r.name })}
                   className={`cursor-pointer hover:bg-slate-50 ${shown?.ticker === r.ticker ? 'bg-blue-50/50' : ''}`}
                 >
-                  <td className="px-3 py-2.5 tabular-nums text-slate-600">{r.rank}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-2 py-2.5 tabular-nums text-slate-600 sm:px-3">{r.rank}</td>
+                  <td className="px-2 py-2.5 sm:px-3">
                     <div className="flex items-center gap-1.5">
                       <StarButton item={{ ticker: r.ticker, name: r.name, market: r.market }} className="-ml-1.5 !h-7 !w-7 !text-base" />
                       <button
                         type="button"
                         onFocus={() => setHover(r)}
                         onClick={(e) => { e.stopPropagation(); onSelectStock({ ticker: r.ticker, name: r.name }); }}
-                        className="min-w-0 cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline"
+                        className="min-w-0 max-w-[6.5rem] cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline sm:max-w-none"
                       >
                         {r.name}
                       </button>
-                      <span className="shrink-0 text-[11px] text-slate-500" aria-hidden="true">{r.market === 'US' ? '🇺🇸' : '🇰🇷'}</span>
+                      <span className="hidden shrink-0 text-[11px] text-slate-500 sm:inline" aria-hidden="true">{r.market === 'US' ? '🇺🇸' : '🇰🇷'}</span>
                       <span className="sr-only">{r.market === 'US' ? '해외' : '국내'}</span>
                       {r.is_etf && <span className="shrink-0 rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-600">ETF</span>}
                     </div>
                   </td>
-                  <td key={`${r.ticker}-${r.price}`} className={`px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900 ${flash[r.ticker] || ''}`}>{r.price_text}</td>
-                  <td className={`px-3 py-2.5 text-right ${flash[r.ticker] || ''}`} key={`${r.ticker}-r-${r.change_rate}`}><RateText rate={r.change_rate} /></td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{r.value_text}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{r.cap_text}</td>
+                  <td key={`${r.ticker}-${r.price}`} className={`px-2 py-2.5 sm:px-3 text-right font-semibold tabular-nums text-slate-900 ${flash[r.ticker] || ''}`}>{r.price_text}<span className="block text-xs sm:hidden"><RateText rate={r.change_rate} className="text-xs" /></span></td>
+                  <td className={`hidden px-2 py-2.5 text-right sm:table-cell sm:px-3 ${flash[r.ticker] || ''}`} key={`${r.ticker}-r-${r.change_rate}`}><RateText rate={r.change_rate} /></td>
+                  <td className="hidden px-2 py-2.5 sm:px-3 text-right tabular-nums text-slate-700 sm:table-cell">{r.value_text}</td>
+                  <td className="hidden px-2 py-2.5 sm:px-3 text-right tabular-nums text-slate-700 sm:table-cell">{r.cap_text}</td>
                 </tr>
               ))}
             </tbody>

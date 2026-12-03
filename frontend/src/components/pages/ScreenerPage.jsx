@@ -96,6 +96,8 @@ function Result({ id, onSelectStock }) {
     });
   };
   const sortCols = [{ key: 'price', label: '현재가', fmt: 'price' }, ...d.columns.filter((c) => c.key !== 'price')];
+  // 모바일에서는 현재가·등락률은 종목 이름 아래에 적고, 카테고리의 핵심 지표 2개만 열로 보여줌
+  const colCls = (i) => (i === 2 || i === 3 ? '' : 'hidden sm:table-cell');
   const reset = (fn) => (v) => { fn(v); setShown(PAGE); };
 
   return (
@@ -125,16 +127,16 @@ function Result({ id, onSelectStock }) {
         <p className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center text-sm text-slate-600">이 조건으로 나눈 결과에는 종목이 없어요. 규모나 가격대를 바꿔 보세요.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full text-sm sm:min-w-[720px]">
             <caption className="sr-only">{d.title} 검색 결과. 열 제목을 눌러 정렬할 수 있어요.</caption>
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
               <tr>
-                <th scope="col" className="w-12 px-3 py-2.5 text-left font-semibold">순위</th>
+                <th scope="col" className="hidden w-12 px-3 py-2.5 text-left font-semibold sm:table-cell">순위</th>
                 <th scope="col" className="px-3 py-2.5 text-left font-semibold">종목</th>
-                {sortCols.map((c) => {
+                {sortCols.map((c, ci) => {
                   const on = activeSort.key === c.key;
                   return (
-                    <th key={c.key} scope="col" aria-sort={on ? (activeSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-1 py-1 text-right font-semibold">
+                    <th key={c.key} scope="col" aria-sort={on ? (activeSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={`px-1 py-1 text-right font-semibold ${colCls(ci)}`}>
                       <button type="button" onClick={() => toggleSort(c.key)}
                               className={`inline-flex cursor-pointer items-center gap-0.5 rounded px-2 py-1.5 hover:bg-slate-100 ${on ? 'text-slate-900' : ''}`}>
                         {c.label}<span aria-hidden="true" className={on ? '' : 'opacity-30'}>{on && activeSort.dir === 'asc' ? '▲' : '▼'}</span>
@@ -147,16 +149,17 @@ function Result({ id, onSelectStock }) {
             <tbody className="divide-y divide-slate-100">
               {rows.slice(0, shown).map((it, i) => (
                 <tr key={it.ticker} className="cursor-pointer hover:bg-slate-50" onClick={() => onSelectStock({ ticker: it.ticker, name: it.name })}>
-                  <td className="px-3 py-2.5 tabular-nums text-slate-600">{i + 1}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="hidden px-3 py-2.5 tabular-nums text-slate-600 sm:table-cell">{i + 1}</td>
+                  <td className="px-2 py-2.5 sm:px-3">
                     <div className="flex items-center gap-1.5">
                       <StarButton item={{ ticker: it.ticker, name: it.name, market: 'KR' }} className="-ml-1.5 !h-7 !w-7 !text-base" />
                       <button type="button" onClick={(e) => { e.stopPropagation(); onSelectStock({ ticker: it.ticker, name: it.name }); }}
-                              className="cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{it.name}</button>
-                      <span className="shrink-0 rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-600">{it.exchange === 'KOSDAQ' ? '코스닥' : '코스피'}</span>
+                              className="max-w-[7rem] cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline sm:max-w-none">{it.name}</button>
+                      <span className="hidden shrink-0 rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-600 sm:inline">{it.exchange === 'KOSDAQ' ? '코스닥' : '코스피'}</span>
                     </div>
+                    <p className="mt-0.5 text-xs tabular-nums text-slate-500 sm:hidden">{Math.round(it.price).toLocaleString('ko-KR')}원 · <RateText rate={it.change_rate} className="text-xs" /></p>
                   </td>
-                  {sortCols.map((c) => <td key={c.key} className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-800"><Cell col={c} item={it} /></td>)}
+                  {sortCols.map((c, ci) => <td key={c.key} className={`whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-slate-800 sm:px-3 ${colCls(ci)}`}><Cell col={c} item={it} /></td>)}
                 </tr>
               ))}
             </tbody>
@@ -195,7 +198,7 @@ export function ScreenerPage({ onSelectStock }) {
     <section aria-labelledby="scr-title">
       <PageHeader title={<span id="scr-title">주식 카테고리</span>} desc="실적과 주가로 나눈 카테고리예요. 고른 뒤 규모·한 주 가격·시장으로 다시 나눠 볼 수 있어요." />
       {list.error && <p role="alert" className="py-10 text-center text-sm text-slate-600">{list.error}</p>}
-      <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
         <nav aria-label="주식 카테고리 목록" className="lg:sticky lg:top-40">
           <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
             {(list.screens ?? []).map((s) => (

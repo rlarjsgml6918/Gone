@@ -33,3 +33,11 @@ export const markAlertsSeen = () => {
 const edu = createStore('gsv.edu', []);
 export const useEduDone = edu.use;
 export const markEduDone = (id) => { if (!edu.get().includes(id)) edu.set([...edu.get(), id]); };
+
+// 켜 둔 투자 스타일: ['buffett', ...]  (처음에는 버핏 스타일만 켜 둠)
+const styles = createStore('gsv.styles', ['buffett']);
+export const useEnabledStyles = styles.use;
+export function toggleStyle(id) {
+  const cur = styles.get();
+  styles.set(cur.includes(id) ? cur.filter((s) => s !== id) : [...cur, id]);
+}
