@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchQuotes, fetchSimAccount, fetchSimAdvice, fetchSimAdviceSummary, placeSimOrder, resetSimAccount, resolveStock } from '../../api';
+import { fetchQuotes, fetchSimAccount, fetchSimAdvice, fetchSimAdviceSummary, fetchStyleEvaluation, placeSimOrder, resetSimAccount, resolveStock } from '../../api';
 import { useLivePoll } from '../../utils/useLivePoll';
 import { StarButton } from '../StarButton';
+import { StyleRow } from '../StyleAdvice';
+import { HOLDING_LABEL } from '../../utils/format';
+import { useEnabledStyles } from '../../utils/watchlist';
 import { PageHeader } from './PageHeader';
 
 const won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
@@ -230,13 +233,21 @@ function Positions({ v, visit, onSelectStock, onTrade }) {
   );
 }
 
-function Advice({ tickersKey, onSelectStock }) {
+function Advice({ tickersKey, onSelectStock, onGoStyles }) {
   const [tick, setTick] = useState(0);
+  const enabled = useEnabledStyles();
   // 점검 의견(규칙)과 뉴스는 바로, AI 요약은 느릴 수 있어 따로 받아서 나중에 채움. 주문 뒤 다시 불러오는 동안에도 이전 카드를 그대로 보여줌
   const { data, loading, error } = useLivePoll((signal) => fetchSimAdvice(signal), 0, [tickersKey, tick], true);
   const sum = useLivePoll((signal) => fetchSimAdviceSummary(signal), 0, [tickersKey, tick], true);
   const items = data?.items ?? [];
   const summaries = sum.data?.summaries ?? {};
+  // 켜 둔 전문가 스타일 시점의 평가 (규칙 기반이라 빠름, 보유 종목이 바뀌거나 스타일을 켜고 끄면 다시 계산)
+  const tickers = items.map((it) => it.ticker);
+  const styleEval = useLivePoll(
+    (signal) => (tickers.length && enabled.length ? fetchStyleEvaluation(tickers, enabled, signal) : Promise.resolve(null)),
+    0, [tickers.join(','), enabled.join(',')], true,
+  );
+  const styleByTicker = Object.fromEntries((styleEval.data?.items ?? []).map((x) => [x.ticker, x]));
 
   return (
     <section aria-labelledby="adv-title" className="mt-6">
@@ -262,6 +273,8 @@ function Advice({ tickersKey, onSelectStock }) {
               <span className={`text-sm font-semibold tabular-nums ${tone(it.pnl_rate)}`}>내 손익 {signedPct(it.pnl_rate)}</span>
               <span className="text-xs text-slate-500">뉴스 {it.news_counts.total}건 중 호재 {it.news_counts.positive} · 악재 {it.news_counts.negative}</span>
             </div>
+
+            <ExpertView it={styleByTicker[it.ticker]} enabledCount={enabled.length} loading={styleEval.loading && !styleEval.data} onGoStyles={onGoStyles} />
 
             <div className="mt-3 grid gap-4 md:grid-cols-2">
               <div>
@@ -293,6 +306,43 @@ function Advice({ tickersKey, onSelectStock }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** 보유 종목 점검 카드 안: 켜 둔 투자 스타일(전문가) 시점에서 이 종목이 좋은지 나쁜지 */
+function ExpertView({ it, enabledCount, loading, onGoStyles }) {
+  if (enabledCount === 0) {
+    return (
+      <p className="mt-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600">
+        전문가 시점으로도 보고 싶다면 <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-blue-700 underline">투자 스타일 헬퍼</button>에서 스타일을 켜 보세요.
+      </p>
+    );
+  }
+  if (loading || !it) return <div className="mt-3 h-12 animate-pulse rounded-lg bg-slate-100" aria-hidden="true" />;
+  if (it.error) return <p className="mt-3 text-xs text-slate-500">전문가 시점 점검: {it.error}</p>;
+  const good = it.styles.filter((s) => s.verdict === 'fit').length;
+  const bad = it.styles.filter((s) => s.verdict === 'no').length;
+  return (
+    <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <h4 className="text-xs font-bold text-slate-600">🧑‍🏫 전문가 시점으로 보면</h4>
+        <p className="text-sm text-slate-800" role="status">
+          켜 둔 {it.styles.length}개 스타일 중 <b className="text-emerald-700">{good}개는 좋게</b>, <b className="text-slate-900">{bad}개는 안 좋게</b> 봐요.
+        </p>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="스타일별 한 줄 평가">
+        {it.styles.map((s) => (
+          <li key={s.id} className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${s.verdict === 'fit' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : s.verdict === 'partial' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-300 bg-slate-100 text-slate-700'}`}>
+            {s.name.replace(' 스타일', '')}: {HOLDING_LABEL[s.verdict]}
+          </li>
+        ))}
+      </ul>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-blue-700">스타일별 이유와 기준 보기</summary>
+        <ul className="mt-2 space-y-2">{it.styles.map((s) => <StyleRow key={s.id} s={s} holding />)}</ul>
+      </details>
+      <p className="mt-1.5 text-[11px] text-slate-500">실제 투자자의 판단이 아니라, 그 투자 방식의 공개된 원칙을 숫자 기준으로 단순화한 참고 자료예요.</p>
+    </div>
   );
 }
 
@@ -332,7 +382,7 @@ function History({ trades }) {
 }
 
 /** 시뮬레이터: 가상 계좌 200만원으로 모의투자. 들어올 때마다 보유 종목의 등락·손익·뉴스 점검을 보여줘요 */
-export function SimulatorPage({ draft, onSelectStock }) {
+export function SimulatorPage({ draft, onSelectStock, onGoStyles }) {
   const [visit, setVisit] = useState(null);
   const [override, setOverride] = useState(null);          // 주문·초기화 직후 서버가 돌려 준 최신 계좌
   const [orderDraft, setOrderDraft] = useState(draft ?? null);
@@ -399,7 +449,7 @@ export function SimulatorPage({ draft, onSelectStock }) {
         <div className="min-w-0">
           <h3 className="mb-2 text-lg font-bold text-slate-900">보유 종목</h3>
           <Positions v={account} visit={visit} onSelectStock={onSelectStock} onTrade={(p) => { setOrderDraft(p); document.getElementById('sim-order')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
-          {account.positions.length > 0 && <Advice tickersKey={tickersKey} onSelectStock={onSelectStock} />}
+          {account.positions.length > 0 && <Advice tickersKey={tickersKey} onSelectStock={onSelectStock} onGoStyles={onGoStyles} />}
           <History trades={trades} />
         </div>
         <OrderPanel key={orderDraft?.ticker ?? 'none'} account={account} draft={orderDraft} onDone={remember} />

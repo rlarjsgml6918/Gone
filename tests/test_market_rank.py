@@ -8,7 +8,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from market_rank import _streak, flow_summary, fmt_krw, kr_row, num, sort_rows  # noqa: E402
+import datetime as dt  # noqa: E402
+
+from market_rank import _streak, daily_start, flow_summary, fmt_krw, kr_row, normalize_candles, num, sort_rows  # noqa: E402
 from screener import (SCREENS, apply_screen, build_pick_prompt, cagr, caution_flags, derive, filter_items,  # noqa: E402
                       parse_finance, screen_list, size_of, up_streak, up_years, validate_picks)
 
@@ -58,6 +60,31 @@ class RankRowTest(unittest.TestCase):
         self.assertEqual(sort_rows(rows, "up")[0]["change_rate"], 5.0)
         self.assertEqual(sort_rows(rows, "down")[0]["change_rate"], -7.0)
         self.assertIsNone(sort_rows(rows, "up")[-1]["change_rate"])    # 값이 없는 종목은 맨 뒤
+
+
+class CandleTest(unittest.TestCase):
+    def test_normalize_drops_bad_rows_sorts_and_fixes_wicks(self):
+        rows = [{"t": "2026-12-03", "o": 100, "h": 105, "l": 99, "c": 104, "v": 1000},
+                {"t": "2026-12-01", "o": 90, "h": 95, "l": 88, "c": 92, "v": None},                 # 거래량이 없어도 봉은 살림
+                {"t": "2026-12-02", "o": float("nan"), "h": 1, "l": 1, "c": 1, "v": 1},             # NaN 제외
+                {"t": "2026-11-30", "o": 0, "h": 0, "l": 0, "c": 0, "v": 5},                        # 0 이하 제외
+                {"t": "2026-11-29", "o": "x", "h": 1, "l": 1, "c": 1},                              # 숫자가 아님
+                {"t": "2026-11-28"},                                                               # 열이 빠짐
+                {"t": "2026-12-04", "o": 100, "h": 100, "l": 100, "c": 108, "v": -5}]               # 고가가 종가보다 낮음 → 보정, 음수 거래량 → 0
+        out = normalize_candles(rows)
+        self.assertEqual([c["t"] for c in out], ["2026-12-01", "2026-12-03", "2026-12-04"])         # 시간순
+        self.assertEqual(out[0]["v"], 0.0)
+        self.assertEqual(out[2]["h"], 108)                                                         # 고가가 종가를 포함하도록
+        self.assertEqual(out[2]["v"], 0.0)
+        self.assertTrue(all(c["l"] <= min(c["o"], c["c"]) and c["h"] >= max(c["o"], c["c"]) for c in out))
+
+    def test_daily_start(self):
+        today = dt.date(2026, 12, 3)
+        self.assertEqual(daily_start("1m", today), dt.date(2026, 11, 2))
+        self.assertEqual(daily_start("ytd", today), dt.date(2026, 1, 1))
+        self.assertEqual(daily_start("1y", today), dt.date(2025, 12, 3))
+        with self.assertRaises(KeyError):
+            daily_start("5d", today)                                                               # 분봉 기간은 일봉 시작일이 없음
 
 
 class FlowTest(unittest.TestCase):

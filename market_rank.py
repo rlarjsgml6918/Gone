@@ -239,3 +239,74 @@ def candles(ticker: str, market: str, days: int = 90) -> list:
                  "c": float(r.Close), "v": float(r.Volume)} for i, r in hist.iterrows()]
     rows = [r for r in rows if None not in (r["o"], r["h"], r["l"], r["c"])]
     return rows[-days:]
+
+
+# ───────────────────────────── 상세 화면 캔들 차트 (기간별) ─────────────────────────────
+
+DAILY_PERIODS = ("1m", "6m", "ytd", "1y")
+INTRADAY = {"1d": ("1d", "5m"), "5d": ("5d", "15m")}      # 기간 → (yfinance period, 봉 간격)
+CANDLE_PERIODS = DAILY_PERIODS + tuple(INTRADAY)
+
+
+def daily_start(period: str, today: dt.date) -> dt.date:
+    """일봉 기간의 시작 날짜"""
+    return {"1m": today - dt.timedelta(days=31), "6m": today - dt.timedelta(days=183),
+            "ytd": dt.date(today.year, 1, 1), "1y": today - dt.timedelta(days=365)}[period]
+
+
+def normalize_candles(rows: list) -> list:
+    """캔들 목록 정리: 값이 빠진 봉 제거, 시간순 정렬, 고가·저가가 시가·종가를 포함하도록 보정, 거래량은 0 이상 숫자"""
+    out = []
+    for r in rows:
+        try:
+            o, h, l, c = (float(r[k]) for k in ("o", "h", "l", "c"))
+        except (TypeError, ValueError, KeyError):
+            continue
+        if any(v != v or v <= 0 for v in (o, h, l, c)):       # NaN·0 이하 제외
+            continue
+        v = r.get("v")
+        v = float(v) if isinstance(v, (int, float)) and v == v and v > 0 else 0.0
+        out.append({"t": r["t"], "o": o, "h": max(h, o, c), "l": min(l, o, c), "c": c, "v": v})
+    out.sort(key=lambda x: x["t"])
+    return out
+
+
+def _kr_daily_rows(code: str, start: dt.date, today: dt.date) -> list:
+    """국내 일봉: pykrx(기간을 정확히 줌)를 먼저, 안 되면 네이버 차트(최근 약 110거래일만 줌)를 시작일로 잘라서 씀"""
+    try:
+        from stock_price import _pykrx_daily
+        df = _pykrx_daily(code, start=start)
+        if df is not None and len(df):
+            return [{"t": i.strftime("%Y-%m-%d"), "o": r["Open"], "h": r["High"], "l": r["Low"], "c": r["Close"], "v": r.iloc[4]}
+                    for i, r in df.iterrows()]
+    except Exception as e:
+        print(f"⚠️ pykrx 캔들 실패({code}), 네이버 차트로 대체: {e}")
+    data = _get(f"{NAVER_CHART}/{code}?periodType=dayCandle&startDateTime={start:%Y%m%d}&endDateTime={today:%Y%m%d}")
+    rows = [{"t": f"{p['localDate'][:4]}-{p['localDate'][4:6]}-{p['localDate'][6:]}", "o": p.get("openPrice"),
+             "h": p.get("highPrice"), "l": p.get("lowPrice"), "c": p.get("closePrice"), "v": p.get("accumulatedTradingVolume")}
+            for p in data.get("priceInfos", [])]
+    return [r for r in rows if r["t"] >= start.isoformat()]
+
+
+def candles_for_period(ticker: str, market: str, period: str, yf_symbol: str | None = None) -> list:
+    """상세 화면용 캔들 [{t, o, h, l, c, v}] (t는 'YYYY-MM-DD' 또는 분봉이면 'YYYY-MM-DD HH:MM', 거래소 현지 시각).
+    일봉: 국내는 네이버 차트, 미국은 yfinance / 분봉(1d·5d): yfinance (국내는 .KS/.KQ 심볼)"""
+    if period not in CANDLE_PERIODS:
+        raise ValueError("지원하지 않는 기간이에요.")
+    today = dt.date.today()
+    rows = []
+    if period in DAILY_PERIODS:
+        start = daily_start(period, today)
+        if market == "KR":
+            rows = _kr_daily_rows(ticker, start, today)
+        else:
+            hist = yf.Ticker(ticker).history(start=start.isoformat(), auto_adjust=False).dropna(subset=["Close"])
+            rows = [{"t": i.strftime("%Y-%m-%d"), "o": r.Open, "h": r.High, "l": r.Low, "c": r.Close, "v": r.Volume} for i, r in hist.iterrows()]
+    else:
+        sym = ticker if market == "US" else yf_symbol
+        if not sym:
+            return []
+        yf_period, interval = INTRADAY[period]
+        hist = yf.Ticker(sym).history(period=yf_period, interval=interval, auto_adjust=False).dropna(subset=["Close"])
+        rows = [{"t": i.strftime("%Y-%m-%d %H:%M"), "o": r.Open, "h": r.High, "l": r.Low, "c": r.Close, "v": r.Volume} for i, r in hist.iterrows()]
+    return normalize_candles(rows)

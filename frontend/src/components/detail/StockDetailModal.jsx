@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { fetchStockDetail } from '../../api';
-import { changeTone, formatChange, TONE_BADGE } from '../../utils/format';
+import { fetchCandles, fetchLiveQuote, fetchStockDetail } from '../../api';
+import { changeTone, formatChange, formatPrice, TONE_BADGE, TONE_TEXT } from '../../utils/format';
+import { applyLiveToCandles, applyLiveToSeries } from '../../utils/liveChart';
+import { useLivePoll } from '../../utils/useLivePoll';
 import { PriceChart } from './PriceChart';
+import { CandleChart } from './CandleChart';
 import { KeyStats } from './KeyStats';
 import { RelatedStocks } from './RelatedStocks';
 import { NewsSummary, ArticleList } from './NewsSection';
@@ -29,6 +32,8 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
   const current = history[history.length - 1];
   const currentKey = stockKey(current);
   const [period, setPeriod] = useState('1m');
+  const [chartType, setChartType] = useState('candle');   // candle(캔들+거래량) | line(기존 라인)
+  const prevLive = useRef(null);                          // 직전 실시간 가격 (오르내림 방향 계산용)
 
   // market 결과는 어느 종목·기간의 것인지 함께 저장 (기간 전환 중에는 이전 차트를 흐리게 유지)
   const [market, setMarket] = useState({ key: null, data: null, error: null });
@@ -100,6 +105,27 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
   const ins = insights.key === currentKey ? insights.data : null;
   const insightsLoading = insights.key !== currentKey;
   const marketError = !marketLoading && market.error;
+
+  // 실시간: 5초마다 지금 가격을 받아 차트의 마지막 봉(또는 라인의 마지막 점)에 반영. 탭이 숨겨져 있으면 쉼
+  const liveTicker = m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker.toUpperCase() : null);
+  const live = useLivePoll((signal) => {
+    if (!liveTicker) return Promise.resolve(null);
+    return fetchLiveQuote(liveTicker, signal).then((d) => {
+      const p = prevLive.current;
+      const dir = p && p.ticker === d.ticker && d.price !== p.price ? (d.price > p.price ? 'up' : 'down') : null;
+      prevLive.current = { ticker: d.ticker, price: d.price };
+      return { ...d, dir, n: Date.now() };
+    });
+  }, 5000, [liveTicker || '']);
+  const livePrice = live.data?.ticker === liveTicker ? live.data : null;
+
+  // 캔들: 분봉(1일·5일)은 20초, 일봉은 1분마다 새로 받음
+  const candleOn = chartType === 'candle' && Boolean(liveTicker);
+  const candleRes = useLivePoll(
+    (signal) => (candleOn ? fetchCandles(liveTicker, period, signal) : Promise.resolve(null)),
+    period === '1d' || period === '5d' ? 20000 : 60000, [candleOn ? liveTicker : '', period, candleOn], true,
+  );
+  const candleData = candleRes.data && candleRes.data.ticker === liveTicker && candleRes.data.period === period ? candleRes.data : null;
 
   // 헤더 제목: 한국어 이름 + (영어 이름). 데이터가 오기 전엔 카드에서 넘어온 이름을 사용
   const koName = m?.ko_name || ins?.ko_name || (current.name || current.ticker || '').replace(/\(.*\)$/, '');
@@ -201,7 +227,8 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
             aria-busy={marketLoading}
             className="min-w-0 lg:col-start-1 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
           >
-              <div className="flex gap-1 mb-4 overflow-x-auto -mx-1 px-1" role="group" aria-label="차트 기간">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex gap-1 overflow-x-auto -mx-1 px-1" role="group" aria-label="차트 기간">
                 {PERIODS.map(([value, label]) => (
                   <button
                     key={value}
@@ -216,6 +243,28 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
                   </button>
                 ))}
               </div>
+              <div className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5" role="group" aria-label="차트 종류">
+                {[['candle', '캔들'], ['line', '라인']].map(([k, l]) => (
+                  <button key={k} type="button" aria-pressed={chartType === k} onClick={() => setChartType(k)}
+                          className={`cursor-pointer rounded-md px-3 py-1 text-sm font-semibold ${chartType === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{l}</button>
+                ))}
+              </div>
+              </div>
+
+              {livePrice && (
+                <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" role="status">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />실시간 · 5초마다
+                  </span>
+                  <span key={livePrice.price} className={`rounded px-1.5 font-bold tabular-nums text-slate-900 ${livePrice.dir === 'up' ? 'tick-up' : livePrice.dir === 'down' ? 'tick-down' : ''}`}>
+                    {formatPrice(livePrice.price, livePrice.market)}
+                  </span>
+                  <span className={`text-xs font-semibold tabular-nums ${TONE_TEXT[changeTone(livePrice.change_rate)]}`}>전일 대비 {formatChange(livePrice.change_rate)}</span>
+                  <span className="text-xs tabular-nums text-slate-400">
+                    {new Date(livePrice.n).toLocaleTimeString('ko-KR', { hourCycle: 'h23' })} 기준{livePrice.market === 'US' ? ' · 해외 시세는 약간 늦을 수 있어요' : ''}
+                  </span>
+                </p>
+              )}
 
               {marketError ? (
                 <div role="alert" className="h-72 flex items-center justify-center text-sm text-red-700 bg-red-50 rounded-xl px-4 text-center">
@@ -223,13 +272,31 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
                 </div>
               ) : m ? (
                 <div className={`transition-opacity ${marketLoading ? 'opacity-40' : ''}`}>
-                  <PriceChart
-                    series={m.series}
-                    period={m.period}
-                    market={m.market}
-                    baseline={m.baseline}
-                    baselineLabel={m.baseline_label}
-                  />
+                  {chartType === 'candle' ? (
+                    candleData ? (
+                      <CandleChart
+                        candles={applyLiveToCandles(candleData.candles, livePrice, m.market)}
+                        period={period}
+                        market={m.market}
+                        liveDir={livePrice?.dir}
+                        liveKey={livePrice?.n}
+                      />
+                    ) : candleRes.error && !candleRes.loading ? (
+                      <div role="alert" className="flex h-72 items-center justify-center rounded-xl bg-slate-50 px-4 text-center text-sm text-slate-600">
+                        캔들 데이터를 불러오지 못했어요. <button type="button" onClick={() => setChartType('line')} className="ml-1 cursor-pointer font-semibold text-blue-700 underline">라인 차트로 보기</button>
+                      </div>
+                    ) : (
+                      <SkeletonBlock className="h-72" />
+                    )
+                  ) : (
+                    <PriceChart
+                      series={applyLiveToSeries(m.series, livePrice, m.market)}
+                      period={m.period}
+                      market={m.market}
+                      baseline={m.baseline}
+                      baselineLabel={m.baseline_label}
+                    />
+                  )}
                 </div>
               ) : (
                 <SkeletonBlock className="h-72" />

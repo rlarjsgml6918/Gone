@@ -1,6 +1,6 @@
 import React from 'react';
 import { fetchStyleEvaluation } from '../api';
-import { formatChange, formatPrice, changeTone, TONE_TEXT } from '../utils/format';
+import { formatChange, formatPrice, changeTone, HOLDING_LABEL, TONE_TEXT } from '../utils/format';
 import { useLivePoll } from '../utils/useLivePoll';
 import { useEnabledStyles } from '../utils/watchlist';
 
@@ -12,15 +12,23 @@ const VERDICT_CLS = {
 };
 const MARK = { true: ['✓', 'text-emerald-600', '통과'], false: ['✗', 'text-red-600', '미달'], null: ['·', 'text-slate-400', '정보 없음'] };
 
-function StyleRow({ s }) {
+// 이미 가진 종목을 볼 때는 '사볼까?'가 아니라 '이 스타일로 보면 좋은 종목인가?'로 표현함
+const HOLDING_ACTION = {
+  fit: '이 스타일의 기준을 대부분 채웠어요. 이 스타일로 보면 좋은 종목이에요.',
+  partial: '일부 기준이 아쉬워요. 이 스타일로 보면 보통이에요. 아쉬운 기준이 좋아지는지 지켜보세요.',
+  no: '이 스타일로 보면 좋지 않은 종목이에요. 기준에서 많이 벗어나 있어요.',
+  lack: '필요한 재무 정보가 부족해서 이 스타일로는 판단하지 않았어요.',
+};
+
+export function StyleRow({ s, holding = false }) {
   return (
     <li className="rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-sm font-bold text-slate-900">{s.name}</span>
-        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${VERDICT_CLS[s.verdict]}`}>{s.label}</span>
+        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${VERDICT_CLS[s.verdict]}`}>{holding ? HOLDING_LABEL[s.verdict] : s.label}</span>
         <span className="text-xs tabular-nums text-slate-500">기준 {s.counted}개 중 {s.passed}개 통과</span>
       </div>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{s.action}</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{holding ? HOLDING_ACTION[s.verdict] : s.action}</p>
       <details className="mt-1.5">
         <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-blue-700">기준별 결과 보기</summary>
         <ul className="mt-1 space-y-0.5 text-sm">

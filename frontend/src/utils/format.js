@@ -42,3 +42,6 @@ export const TONE_COLOR = {
   flat: '#64748b',
   neutral: '#64748b',
 };
+
+// 이미 가진 종목을 투자 스타일로 볼 때의 표현 ('사볼까?'가 아니라 '이 스타일로 보면 좋은 종목인가?')
+export const HOLDING_LABEL = { fit: '좋아 보여요', partial: '보통이에요', no: '안 좋아 보여요', lack: '판단 어려움' };

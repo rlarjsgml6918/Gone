@@ -50,3 +50,15 @@ export function addRecent(item) {
   recent.set(next.slice(0, 8));
 }
 export const clearRecent = () => recent.set([]);
+
+// AI 주식 헬퍼 챗봇 대화: [{ role: 'user'|'assistant', content, stocks?, ai? }] 최근 20개만 브라우저에 저장
+const chat = createStore('gsv.chat', []);
+export const useChat = chat.use;
+export const getChat = chat.get;
+export const setChat = (list) => chat.set(list.slice(-20));
+export const clearChat = () => chat.set([]);
+
+// 챗봇이 내 모의투자·관심목록을 참고할지 (기본 꺼짐: 켜면 그 정보가 외부 AI 서비스로 전달됨)
+const chatUseMine = createStore('gsv.chat.mine', false);
+export const useChatMine = chatUseMine.use;
+export const setChatMine = (v) => chatUseMine.set(Boolean(v));

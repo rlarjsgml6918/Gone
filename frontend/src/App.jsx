@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { SearchBar } from './components/SearchBar';
+import { ChatBot } from './components/ChatBot';
 import { TrendSummary } from './components/TrendSummary';
 import { StockList } from './components/StockList';
 import { LoadingSpinner } from './components/LoadingSpinner';
@@ -30,6 +31,8 @@ const StockDetailModal = lazy(() =>
 export function App() {
   // view: market(시장) | watchlist | news | education | alerts | calendar | insiders · about(더보기) | search(키워드 분석 결과)
   const [view, setView] = useState('market');
+  const [chatOpen, setChatOpen] = useState(false);       // AI 주식 헬퍼 챗봇 패널
+  const closeChat = useCallback(() => setChatOpen(false), []);
   const [simDraft, setSimDraft] = useState(null);       // 상세 화면에서 '가상 매수'를 눌렀을 때 주문 창에 미리 채울 종목
   const [alertDraft, setAlertDraft] = useState(null);   // 관심목록에서 '알림'을 눌렀을 때 알림 화면에 미리 채울 종목
   const [keyword, setKeyword] = useState('');
@@ -177,6 +180,18 @@ export function App() {
           <div className="min-w-0 flex-1 max-w-xl">
             <SearchBar keyword={keyword} setKeyword={setKeyword} onSearch={handleSearch} isLoading={isLoading} onPickStock={setSelectedStock} />
           </div>
+          {/* AI 주식 헬퍼 챗봇 열기 */}
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-label="AI 주식 헬퍼 열기"
+            aria-haspopup="dialog"
+            title="AI 주식 헬퍼"
+            className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-lg shadow-sm transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3"
+          >
+            <span aria-hidden="true">🤖</span>
+            <span className="hidden text-sm font-semibold text-slate-800 lg:inline">AI 헬퍼</span>
+          </button>
         </div>
 
         {/* 주요 메뉴 (컴퓨터·태블릿 화면. 모바일은 위의 ☰ 메뉴를 씀) */}
@@ -240,7 +255,7 @@ export function App() {
         )}
 
         {view === 'screener' && <ScreenerPage onSelectStock={setSelectedStock} />}
-        {view === 'simulator' && <SimulatorPage key={simDraft?.ticker || 'sim'} draft={simDraft} onSelectStock={setSelectedStock} />}
+        {view === 'simulator' && <SimulatorPage key={simDraft?.ticker || 'sim'} draft={simDraft} onSelectStock={setSelectedStock} onGoStyles={() => go('styles')} />}
         {view === 'watchlist' &&<WatchlistPage onSelectStock={setSelectedStock} onAlert={goAlert} onGoStyles={() => go('styles')} />}
         {view === 'news' && <NewsPage />}
         {view === 'education' && <EducationPage />}
@@ -250,6 +265,9 @@ export function App() {
         {view === 'about' && <AboutPage />}
         {view === 'styles' && <StylesPage onGoWatchlist={() => go('watchlist')} />}
       </main>
+
+      {/* AI 주식 헬퍼: 답에 나온 종목을 누르면 상세 화면이 챗봇 위에 열림 (상세 모달이 더 높은 층) */}
+      <ChatBot open={chatOpen} onClose={closeChat} onSelectStock={setSelectedStock} />
 
       {/* 종목 상세 모달 (key로 종목이 바뀌면 내부 상태 초기화) */}
       {selectedStock && (

@@ -1,4 +1,36 @@
 # main.py
+import os
+import shutil
+import tempfile
+
+
+def _ascii_ca_bundle():
+    """프로젝트 경로에 한글이 있으면 curl이 인증서(cacert.pem)를 못 읽어 yfinance가 실패함 → 한글 없는 임시 폴더로 복사해 쓰게 함"""
+    try:
+        import certifi
+        src = certifi.where()
+        if src.isascii() or os.environ.get("CURL_CA_BUNDLE"):
+            return
+        for base in (os.environ.get("PROGRAMDATA"), tempfile.gettempdir(), os.path.splitdrive(src)[0] + os.sep):
+            if not base or not base.isascii():
+                continue
+            try:
+                dst_dir = os.path.join(base, "gsv_ca")
+                os.makedirs(dst_dir, exist_ok=True)
+                dst = os.path.join(dst_dir, "cacert.pem")
+                if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
+                    shutil.copyfile(src, dst)
+            except OSError:
+                continue
+            for key in ("CURL_CA_BUNDLE", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"):
+                os.environ[key] = dst
+            return
+    except Exception as e:  # 실패해도 서버는 그대로 뜸
+        print(f"⚠️ 인증서 경로 보정 실패: {e}")
+
+
+_ascii_ca_bundle()
+
 import asyncio
 import copy
 import json
@@ -1268,3 +1300,150 @@ async def search_api(q: str = ""):
         return {"items": []}
     items = await _cached(("search", q.lower()), TTL_SEARCH, search_stocks, q, 8)
     return {"q": q, "items": items}
+
+
+# ──────────────────────────────────────────────────────────────
+# AI 주식 헬퍼 챗봇 (chat_helper.py): 질문 속 종목의 실제 자료를 모아 AI에게 근거로 주고, 안 되면 자료만 정리해 답함
+# ──────────────────────────────────────────────────────────────
+import chat_helper as _chat
+
+_chat_rows_cache = {"rows": None}
+
+
+def _chat_rows() -> list:
+    """질문에서 종목을 찾을 때 쓰는 이름표: 국내 상장 전체 + 앱에 등록된 미국 대표 종목 (한 번만 만들어 둠)"""
+    if _chat_rows_cache["rows"] is None:
+        from stock_price import TICKER_MAP, get_krx_listing
+        rows = [{"ticker": i["Code"], "name": i["Name"], "market": "KR"} for i in get_krx_listing()]
+        rows += [{"ticker": v["ticker"], "name": v["name"], "market": "US"} for v in TICKER_MAP.values()]
+        _chat_rows_cache["rows"] = rows
+    return _chat_rows_cache["rows"]
+
+
+class ChatIn(BaseModel):
+    message: str
+    history: list[dict] = []        # 이번 질문 이전의 대화 [{role, content}]
+    use_my_data: bool = False       # 켜면 내 모의투자 보유 종목과 관심목록을 참고 자료로 함께 보냄 (AI 서비스로 전달됨)
+    watchlist: list[str] = []       # 관심목록 종목 이름들 (use_my_data일 때만 씀)
+
+
+async def _chat_stock_facts(s: dict, fx: float) -> dict:
+    """종목 하나의 자료: 숫자 지표 + 투자 스타일 점검 + 회사 소개 + 최근 뉴스 (일부가 실패해도 나머지는 씀)"""
+    t, mk = s["ticker"], s["market"]
+    facts = {"ticker": t, "name": s["name"], "market": mk}
+    try:
+        args = (t,) if mk == "KR" else (t, fx)
+        m = await _cached(("style-metrics", t), TTL_STYLE_METRICS,
+                          _sh.kr_metrics if mk == "KR" else _sh.us_metrics, *args)
+        facts["metrics"] = _sh.public_metrics(m)
+        facts["styles"] = _sh.evaluate_many(list(_sh.STYLE_BY_ID), m)
+    except Exception as e:
+        print(f"⚠️ 챗봇 지표 조회 실패({t}): {e}")
+    try:
+        facts["profile"] = (await stock_profile(t)).get("sentences") or []
+    except Exception:
+        pass
+    try:
+        news = await _cached_async(("chat-news", t), 600, lambda: get_stock_news(s["name"], t, count=5))
+        facts["news"] = [{"title": n["title"], "tone": classify_headline(n["title"])} for n in news[:4]]
+    except Exception:
+        pass
+    return facts
+
+
+@app.post("/api/chat")
+async def chat_api(body: ChatIn):
+    """AI 주식 헬퍼 챗봇. 종목 이름이 나오면 그 종목의 실제 자료를 근거로 답함 (자료에 없는 말은 하지 않도록 지시)"""
+    question = _chat.clean_message(body.message)
+    if not question:
+        return {"error": "질문을 입력해 주세요."}
+    history = _chat.trim_history(body.history)
+
+    mentions = _chat.find_mentions(question, _chat_rows())
+    if len(mentions) < _chat.MAX_STOCKS:
+        # 이름표에 없는 종목(미국 종목 등)은 질문의 단어를 검색에 던져서, 이름이 정확히 같은 것만 인정
+        for cand in _chat.candidate_tokens(question, [m["name"] for m in mentions]):
+            cand = _chat.ALIASES.get(cand, cand)
+            try:
+                found = await _cached(("search", cand.lower()), TTL_SEARCH, search_stocks, cand, 8)
+            except Exception:
+                continue
+            hit = _chat.pick_exact(cand, found)
+            if hit and all(hit["ticker"] != m["ticker"] for m in mentions) and len(mentions) < _chat.MAX_STOCKS:
+                mentions.append(hit)
+    fx = await usd_krw_rate()
+    sem = asyncio.Semaphore(3)
+
+    async def one(s):
+        async with sem:
+            return await _chat_stock_facts(s, fx)
+
+    stock_facts = list(await asyncio.gather(*(one(s) for s in mentions))) if mentions else []
+
+    texts = [_chat.format_stock_facts(f) for f in stock_facts]
+    if body.use_my_data:
+        acct = sim.load_account()
+        view, _ = await _sim_view(acct)
+        texts.append(_chat.format_holdings(view["positions"]))
+        texts.append(_chat.format_watchlist(body.watchlist))
+
+    prompt = _chat.compose_user_prompt(question, history, texts)
+    mentioned = [{"ticker": f["ticker"], "name": f["name"], "market": f["market"]} for f in stock_facts]
+    try:
+        reply = (await call_groq(_chat.SYSTEM_PROMPT, prompt, max_tokens=700, temperature=0.3)).strip()
+        if not reply:
+            raise RuntimeError("빈 응답")
+        return {"reply": reply, "ai": True, "stocks": mentioned}
+    except Exception as e:
+        print(f"⚠️ 챗봇 AI 응답 실패: {e}")
+        limited = "(TPD)" in str(e) or "tokens per day" in str(e)
+        reason = ("AI 무료 사용량(하루 한도)을 거의 다 써서 지금은 AI가 답할 수 없어요." if limited
+                  else "지금은 AI가 답을 만들지 못했어요.")
+        return {"reply": _chat.fallback_answer(question, stock_facts, reason), "ai": False, "stocks": mentioned, "note": reason}
+
+
+# ──────────────────────────────────────────────────────────────
+# 상세 화면 캔들(양봉·음봉)+거래량 차트와 실시간 시세 (market_rank.candles_for_period)
+# ──────────────────────────────────────────────────────────────
+from market_rank import CANDLE_PERIODS, INTRADAY as _INTRADAY, candles_for_period
+from stock_price import kr_yf_symbol
+
+TTL_CANDLES_INTRADAY = 20     # 분봉은 20초
+TTL_CANDLES_DAILY = 60        # 일봉은 1분 (오늘 봉이 장중에 계속 바뀜)
+TTL_LIVE = 3                  # 실시간 시세는 3초
+
+
+@app.get("/api/chart/candles")
+async def candles_api(ticker: str = "", period: str = "1m"):
+    """기간별 캔들 [{t, o, h, l, c, v}]. 1d·5d는 분봉(5분·15분), 나머지는 일봉"""
+    ticker = ticker.strip().upper()
+    mk = market_of(ticker)
+    if mk is None:
+        return {"error": "티커를 확인해 주세요."}
+    if period not in CANDLE_PERIODS:
+        return {"error": f"period는 {', '.join(CANDLE_PERIODS)} 중 하나여야 해요."}
+    intraday = period in _INTRADAY
+    sym = None
+    if intraday and mk == "KR":
+        sym = await asyncio.to_thread(kr_yf_symbol, ticker)        # 국내 분봉은 yfinance 심볼(.KS/.KQ)이 필요 (한 번 찾으면 기억함)
+    try:
+        data = await _cached(("candles", ticker, period), TTL_CANDLES_INTRADAY if intraday else TTL_CANDLES_DAILY,
+                             candles_for_period, ticker, mk, period, sym)
+    except Exception as e:
+        print(f"⚠️ 캔들 조회 실패({ticker}, {period}): {e}")
+        return {"error": "차트 데이터를 불러오지 못했어요."}
+    return {"ticker": ticker, "market": mk, "period": period, "interval": _INTRADAY[period][1] if intraday else "1d", "candles": data}
+
+
+@app.get("/api/quote/live")
+async def live_quote_api(ticker: str = ""):
+    """지금 가격과 전일 대비 등락률 (3초 캐시) — 차트 화면이 5초마다 물어봐서 오르내림을 실시간처럼 보여줌"""
+    ticker = ticker.strip().upper()
+    mk = market_of(ticker)
+    if mk is None:
+        return {"error": "티커를 확인해 주세요."}
+    q = await _cached(("live", ticker), TTL_LIVE, fetch_price, ticker, mk)
+    if q.get("current_price") is None:
+        return {"error": "현재가를 확인하지 못했어요."}
+    return {"ticker": ticker, "market": mk, "price": q["current_price"], "change_rate": q.get("change_rate"),
+            "server_time": _dt.datetime.now(_dt.timezone.utc).isoformat()}

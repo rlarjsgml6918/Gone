@@ -174,3 +174,18 @@ export function fetchStyleEvaluation(tickers, styles, signal) {
 export function fetchSearch(q, signal) {
   return getJson('/api/search', { q }, signal);
 }
+
+/** AI 주식 헬퍼 챗봇: 질문 한 개와 이전 대화를 보내면 답을 받음 → { reply, ai, stocks: [{ticker, name, market}], note } */
+export function sendChat({ message, history, useMyData, watchlist }, signal) {
+  return postJson('/api/chat', { message, history, use_my_data: useMyData, watchlist }, signal);
+}
+
+/** 상세 화면 캔들(양봉·음봉)+거래량 차트: period = 1d|5d(분봉) · 1m|6m|ytd|1y(일봉) → { candles: [{t,o,h,l,c,v}], interval } */
+export function fetchCandles(ticker, period, signal) {
+  return getJson('/api/chart/candles', { ticker, period }, signal);
+}
+
+/** 지금 가격과 전일 대비 등락률 (서버 3초 캐시) */
+export function fetchLiveQuote(ticker, signal) {
+  return getJson('/api/quote/live', { ticker }, signal);
+}
