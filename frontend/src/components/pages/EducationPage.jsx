@@ -30,7 +30,7 @@ function Quiz({ quiz }) {
                 );
               })}
             </div>
-            {sel != null && q.why && <p role="status" className="mt-2 text-sm text-slate-700">💡 {q.why}</p>}
+            {sel != null && q.why && <p role="status" className="mt-2 text-sm text-slate-700">{q.why}</p>}
           </fieldset>
         );
       })}
@@ -84,7 +84,7 @@ function Lesson({ id }) {
           <Quiz key={id} quiz={d.quiz} />
         </section>
       )}
-      {d.caution && <p className="mt-4 text-xs text-slate-500">⚠️ {d.caution}</p>}
+      {d.caution && <p className="mt-4 text-xs text-slate-500">{d.caution}</p>}
       <p className="mt-2 text-[11px] text-slate-500">AI가 만든 일반 교육 자료예요. 제도·세율 등은 바뀔 수 있으니 중요한 내용은 공식 자료로 확인하세요. 특정 종목의 매수·매도를 권하는 내용이 아니에요.</p>
     </article>
   );

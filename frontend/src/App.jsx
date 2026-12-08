@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useRef, useState } from 'react';
+import { Bot, TrendingUp } from 'lucide-react';
 import { SearchBar } from './components/SearchBar';
 import { ChatBot } from './components/ChatBot';
 import { TrendSummary } from './components/TrendSummary';
@@ -9,7 +10,7 @@ import { RankingBoard } from './components/market/RankingBoard';
 import { ScreenerPage } from './components/pages/ScreenerPage';
 import { SimulatorPage } from './components/pages/SimulatorPage';
 import { PriceBandFilter } from './components/PriceBandFilter';
-import { MainNav, MobileMenu } from './components/MainNav';
+import { BottomTabBar, MainNav, MobileMenu } from './components/MainNav';
 import { MarketClock } from './components/MarketClock';
 import { WatchlistPage } from './components/pages/WatchlistPage';
 import { NewsPage } from './components/pages/NewsPage';
@@ -18,6 +19,7 @@ import { AlertsPage } from './components/pages/AlertsPage';
 import { CalendarPage } from './components/pages/CalendarPage';
 import { AboutPage, InsidersPage } from './components/pages/MorePages';
 import { StylesPage } from './components/pages/StylesPage';
+import { KisPage } from './components/pages/KisPage';
 import { PRICE_BANDS, inBand } from './utils/priceBand';
 import { useAlertWatcher } from './utils/useAlertWatcher';
 import { useAlerts } from './utils/watchlist';
@@ -32,6 +34,8 @@ export function App() {
   // view: market(시장) | watchlist | news | education | alerts | calendar | insiders · about(더보기) | search(키워드 분석 결과)
   const [view, setView] = useState('market');
   const [chatOpen, setChatOpen] = useState(false);       // AI 주식 헬퍼 챗봇 패널
+  const [menuOpen, setMenuOpen] = useState(false);       // 폰 전체 메뉴 시트
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closeChat = useCallback(() => setChatOpen(false), []);
   const [simDraft, setSimDraft] = useState(null);       // 상세 화면에서 '가상 매수'를 눌렀을 때 주문 창에 미리 채울 종목
   const [alertDraft, setAlertDraft] = useState(null);   // 관심목록에서 '알림'을 눌렀을 때 알림 화면에 미리 채울 종목
@@ -154,26 +158,27 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         {/* 맨 위 줄: 현재 시각과 한국·미국 장 상태 (왼쪽 상단) */}
-        <div className="border-b border-slate-100 bg-slate-50">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1">
+        <div className="border-b border-slate-100">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5">
             <MarketClock />
           </div>
         </div>
 
         {/* 메뉴(모바일) · 로고 · 검색 */}
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-6">
-          <MobileMenu view={view} onChange={go} alertBadge={newAlerts} />
           <button
             type="button"
             onClick={goHome}
             aria-label="Geoni's Stock Vibe 홈으로 이동"
             className="flex shrink-0 items-center gap-2 rounded-lg -ml-1 px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
-            <span className="text-2xl" aria-hidden="true">🚀</span>
-            <span className="hidden sm:inline text-xl font-black tracking-tight text-blue-700 whitespace-nowrap" translate="no">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-500 text-white" aria-hidden="true">
+              <TrendingUp size={18} strokeWidth={2.6} />
+            </span>
+            <span className="hidden sm:inline text-[17px] font-extrabold tracking-tight text-slate-900 whitespace-nowrap" translate="no">
               Geoni's Stock Vibe
             </span>
           </button>
@@ -187,10 +192,10 @@ export function App() {
             aria-label="AI 주식 헬퍼 열기"
             aria-haspopup="dialog"
             title="AI 주식 헬퍼"
-            className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-lg shadow-sm transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3"
+            className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3"
           >
-            <span aria-hidden="true">🤖</span>
-            <span className="hidden text-sm font-semibold text-slate-800 lg:inline">AI 헬퍼</span>
+            <Bot size={20} strokeWidth={2} aria-hidden="true" />
+            <span className="hidden text-sm font-semibold lg:inline">AI 헬퍼</span>
           </button>
         </div>
 
@@ -264,9 +269,12 @@ export function App() {
         {view === 'insiders' && <InsidersPage onSelectStock={setSelectedStock} />}
         {view === 'about' && <AboutPage />}
         {view === 'styles' && <StylesPage onGoWatchlist={() => go('watchlist')} />}
+        {view === 'kis' && <KisPage onSelectStock={setSelectedStock} />}
       </main>
 
       {/* AI 주식 헬퍼: 답에 나온 종목을 누르면 상세 화면이 챗봇 위에 열림 (상세 모달이 더 높은 층) */}
+      <BottomTabBar view={view} onChange={go} alertBadge={newAlerts} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+      <MobileMenu view={view} onChange={go} alertBadge={newAlerts} open={menuOpen} onClose={closeMenu} />
       <ChatBot open={chatOpen} onClose={closeChat} onSelectStock={setSelectedStock} />
 
       {/* 종목 상세 모달 (key로 종목이 바뀌면 내부 상태 초기화) */}

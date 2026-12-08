@@ -37,7 +37,7 @@ export function InvestorFlow({ onSelectStock }) {
         <div role="group" aria-label="수급 보기" className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
           {VIEWS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}
-                    className={`cursor-pointer rounded-md px-3 py-1 text-sm font-semibold ${view === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>
+                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${view === k ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(25,31,40,0.12)]' : 'text-slate-500 hover:text-slate-900'}`}>{l}</button>
           ))}
         </div>
         {data?.date && <p className="ml-auto text-xs text-slate-500">{dateText(data.date)} 확정 · 거래대금 상위 {data.universe}종목 기준</p>}

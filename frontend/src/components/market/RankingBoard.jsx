@@ -45,7 +45,7 @@ export function RankingBoard({ active = true, onSelectStock, priceBand, onPriceB
               tab === id ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            {id === 'ai' && <span aria-hidden="true" className="mr-1">✨</span>}{label}
+            {label}
           </button>
         ))}
       </div>

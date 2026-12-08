@@ -23,7 +23,7 @@ export function StyleGateNote({ gate, emptyLabel = '추천' }) {
   return (
     <div role="status" className={`mt-3 rounded-xl border px-4 py-3 text-sm leading-relaxed ${none ? 'border-slate-300 bg-slate-50 text-slate-800' : 'border-emerald-200 bg-emerald-50/60 text-emerald-900'}`}>
       <p>
-        <b>🧑‍🏫 전문가 스타일 점검</b> ({names}) — 후보 {gate.pool}개 중 <b>{gate.passed}개</b>가 켜 둔 스타일을 모두, 미달 기준 없이 통과했어요.
+        <b>전문가 스타일 점검</b> ({names}) — 후보 {gate.pool}개 중 <b>{gate.passed}개</b>가 켜 둔 스타일을 모두, 미달 기준 없이 통과했어요.
       </p>
       {none && (
         <>

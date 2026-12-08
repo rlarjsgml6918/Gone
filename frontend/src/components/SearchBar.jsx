@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Sparkles, Star } from 'lucide-react';
 import { fetchSearch } from '../api';
 import { addRecent, clearRecent, useRecent, useWatchlist } from '../utils/watchlist';
 
@@ -177,7 +178,7 @@ export function SearchBar({ keyword, setKeyword, onSearch, isLoading, onPickStoc
             >
               {o.kind === 'ai' ? (
                 <>
-                  <span aria-hidden="true">✨</span>
+                  <Sparkles size={18} aria-hidden="true" className="shrink-0 text-blue-500" />
                   <span className="min-w-0 text-sm text-slate-800">
                     <b className="break-all">&lsquo;{q}&rsquo;</b> 키워드로 <b>AI 분석</b>하기
                     <span className="block text-xs text-slate-500">관련 테마와 수혜주를 AI가 정리해요</span>
@@ -187,7 +188,7 @@ export function SearchBar({ keyword, setKeyword, onSearch, isLoading, onPickStoc
                 <>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
                     {o.name}
-                    {watch.some((w) => w.ticker === o.ticker) && <span className="ml-1 text-amber-500" aria-label="관심목록에 있어요">★</span>}
+                    {watch.some((w) => w.ticker === o.ticker) && <Star size={13} fill="currentColor" className="ml-1 inline text-amber-400" aria-label="관심목록에 있어요" />}
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-slate-500" translate="no">{o.ticker}</span>
                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">{o.exchange || (o.market === 'US' ? '미국' : '국내')}</span>

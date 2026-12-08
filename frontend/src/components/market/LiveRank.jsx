@@ -9,7 +9,7 @@ const MARKET_TABS = [['ALL', '전체'], ['KR', '국내'], ['US', '해외']];
 const SORT_TABS = [['value', '거래대금'], ['volume', '거래량'], ['up', '급상승'], ['down', '급하락'], ['cap', '시가총액']];
 
 const chip = (on) =>
-  `cursor-pointer rounded-md px-3 py-1 text-sm font-semibold transition-colors ${on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+  `shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${on ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(25,31,40,0.12)]' : 'text-slate-500 hover:text-slate-900'}`;
 
 export function RateText({ rate, className = '' }) {
   if (rate == null || Number.isNaN(rate)) return <span className={`text-slate-500 ${className}`}>—</span>;
@@ -44,10 +44,10 @@ export function LiveRank({ onSelectStock }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-        <div role="group" aria-label="시장 범위" className="flex gap-1 rounded-lg bg-slate-100 p-1">
+        <div role="group" aria-label="시장 범위" className="flex gap-1 rounded-xl bg-slate-100 p-1">
           {MARKET_TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={market === k} onClick={() => setMarket(k)} className={chip(market === k)}>{l}</button>)}
         </div>
-        <div role="group" aria-label="정렬 기준" className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+        <div role="group" aria-label="정렬 기준" className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 [scrollbar-width:none]">
           {SORT_TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className={chip(sort === k)}>{l}</button>)}
         </div>
         <label className="flex cursor-pointer items-center gap-1.5 text-sm text-slate-700">

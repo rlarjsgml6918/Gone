@@ -37,7 +37,7 @@ export function StylesPage({ onGoWatchlist }) {
                   desc="유명 투자자들의 투자 방식으로 내 관심 종목을 점검해 보는 도우미예요. 마음에 드는 스타일을 켜 보세요." />
 
       <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">
-        <p className="font-bold">⚠️ 이렇게 이해해 주세요</p>
+        <p className="font-bold">이렇게 이해해 주세요</p>
         <ul className="mt-1.5 list-disc space-y-1 pl-5">
           <li>실제 투자자의 말이나 판단이 아니에요. 널리 알려진 투자 원칙의 <b>핵심 아이디어를 숫자로 확인할 수 있는 기준</b>으로 단순화한 연습용 규칙이에요.</li>
           <li>책이나 영상의 내용을 그대로 옮기지 않았고, 사업을 이해하는지·경영진이 믿을 만한지 같은 <b>정성적인 판단은 빠져 있어요.</b></li>

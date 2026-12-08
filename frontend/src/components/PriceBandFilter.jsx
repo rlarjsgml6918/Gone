@@ -24,7 +24,7 @@ export function PriceBandFilter({ value, onChange }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="추천 종목 가격대 (1주 가격)">
-        <span className="mr-1 text-xs font-semibold text-slate-500">💰 가격대</span>
+        <span className="mr-1 text-xs font-semibold text-slate-500">가격대</span>
         {PRICE_BANDS.map((b) => (
           <button key={b.key} type="button" aria-pressed={value?.key === b.key}
                   onClick={() => { setCustom((c) => ({ ...c, open: false })); onChange(b); }} className={chip(value?.key === b.key)}>

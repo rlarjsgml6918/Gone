@@ -13,6 +13,7 @@ import { ChartSignals } from './ChartSignals';
 import { StockAnalysis } from './StockAnalysis';
 import { StarButton } from '../StarButton';
 import { CompanyProfile } from './CompanyProfile';
+import { StockStyleCheck } from './StockStyleCheck';
 
 const PERIODS = [
   ['1d', '1일'], ['5d', '5일'], ['1m', '1개월'], ['6m', '6개월'], ['ytd', 'YTD'], ['1y', '1년'],
@@ -215,8 +216,9 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
           </div>
         </header>
 
-        <div className="px-4 pt-4 sm:px-7 sm:pt-6">
+        <div className="space-y-3 px-4 pt-4 sm:px-7 sm:pt-6">
           <CompanyProfile ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />
+          <StockStyleCheck ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />
         </div>
 
         {/* 데스크톱: [차트 | 관련 종목] / [뉴스 | (관련 종목 계속)]

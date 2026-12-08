@@ -18,7 +18,7 @@ export function HotIndustries({ onSelectStock }) {
         <div role="group" aria-label="구분" className="flex gap-1 rounded-lg bg-slate-100 p-1">
           {KINDS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-                    className={`cursor-pointer rounded-md px-3 py-1 text-sm font-semibold ${kind === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>
+                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${kind === k ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(25,31,40,0.12)]' : 'text-slate-500 hover:text-slate-900'}`}>{l}</button>
           ))}
         </div>
         <p className="text-sm text-slate-600">오늘 가장 많이 오른 국내 {kind === 'industry' ? '업종' : '테마'} TOP 20</p>

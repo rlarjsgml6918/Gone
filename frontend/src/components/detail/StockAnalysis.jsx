@@ -44,7 +44,7 @@ function Result({ d, market }) {
       {/* 한 줄 정리 + 코드가 계산한 판정 */}
       <div className={`rounded-xl border px-4 py-3 ${VERDICT_STYLE[nt.verdict.verdict]}`}>
         {d.summary && <p className="font-semibold leading-relaxed">{d.summary}</p>}
-        <p className="mt-1 text-sm">📊 {nt.verdict.text}</p>
+        <p className="mt-1 text-sm">{nt.verdict.text}</p>
       </div>
 
       <Section title="① 최근 1년 급등·급락과 그 이유">
@@ -64,7 +64,7 @@ function Result({ d, market }) {
                 {e.articles?.filter((a) => e.evidence_ids?.includes(a.id)).slice(0, 2).map((a) => (
                   <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"
                      className="mt-0.5 block truncate text-xs text-blue-700 hover:underline">
-                    📰 {a.title}<span className="sr-only"> (새 탭)</span>
+                    {a.title}<span className="sr-only"> (새 탭)</span>
                   </a>
                 ))}
               </li>
@@ -173,7 +173,7 @@ export function StockAnalysis({ stock, market }) {
 
   return (
     <section aria-labelledby="analysis-title" aria-busy={state.status === 'loading'} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-      <h3 id="analysis-title" className="font-bold text-slate-900"><span aria-hidden="true">🔎 </span>AI 종합 분석</h3>
+      <h3 id="analysis-title" className="font-bold text-slate-900">AI 종합 분석</h3>
       {state.status === 'idle' && (
         <>
           <p className="mt-1 text-sm text-slate-600">

@@ -26,11 +26,11 @@ function Cell({ col, item }) {
 
 function Chips({ label, options, value, onChange, counts }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
-      <span className="mr-1 text-xs font-semibold text-slate-500">{label}</span>
+    <div role="group" aria-label={label} className="flex flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      <span className="mr-1 w-14 shrink-0 text-xs font-semibold text-slate-500">{label}</span>
       {options.map(([k, l, hint]) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} title={hint}
-                className={`cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold transition-colors ${value === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
           {l}{counts && <span className={`ml-1 tabular-nums ${value === k ? 'text-white/70' : 'text-slate-500'}`}>{counts[k] ?? 0}</span>}
         </button>
       ))}

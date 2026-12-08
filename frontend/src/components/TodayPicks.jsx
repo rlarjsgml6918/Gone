@@ -96,7 +96,7 @@ function PickCard({ pick, onSelectStock }) {
                           className="group block rounded-lg bg-slate-50 px-2.5 py-1.5 hover:bg-slate-100"
                         >
                           <span className="block text-[13px] font-medium text-slate-800 group-hover:text-blue-700 leading-snug">
-                            📰 {a.title} <span aria-hidden="true">↗</span>
+                            {a.title} <span aria-hidden="true">↗</span>
                             <span className="sr-only"> (새 탭에서 기사 열기)</span>
                           </span>
                           <span className="block text-[11px] text-slate-500 tabular-nums">
@@ -141,7 +141,7 @@ export function TodayPicks({ onSelectStock, priceBand }) {
     <section aria-labelledby="today-title" aria-busy={loading} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 id="today-title" className="text-xl font-bold text-slate-900">
-          <span aria-hidden="true">✨ </span>오늘의 AI 추천 종목
+          오늘의 AI 추천 종목
         </h3>
         {data?.generated_at && (
           <p className="text-xs text-slate-500 tabular-nums">
@@ -178,7 +178,7 @@ export function TodayPicks({ onSelectStock, priceBand }) {
           )}
           {filtered && (
             <p className="mt-3 text-xs text-slate-600">
-              💰 <b>{priceBand.label}</b> 가격대만 보여주고 있어요 ({data.picks.length}개 중 {picks.length}개)
+              <b>{priceBand.label}</b> 가격대만 보여주고 있어요 ({data.picks.length}개 중 {picks.length}개)
             </p>
           )}
           {picks.length === 0 ? (
@@ -197,7 +197,7 @@ export function TodayPicks({ onSelectStock, priceBand }) {
           </p>
           {/* 유의사항: 눈에 크게 띄지 않게 맨 아래에 작게 */}
           <p role="note" className="mt-1 text-[11px] text-slate-500 leading-relaxed">
-            ⚠️ 참고용 추천일 뿐이에요. 통과했다고 오른다는 뜻은 아니고, 뉴스는 이미 주가에 반영됐을 수 있고 AI가 기사를 잘못 해석할 수도 있어요. 투자 판단과 책임은 본인에게 있어요.
+            참고용 추천일 뿐이에요. 통과했다고 오른다는 뜻은 아니고, 뉴스는 이미 주가에 반영됐을 수 있고 AI가 기사를 잘못 해석할 수도 있어요. 투자 판단과 책임은 본인에게 있어요.
           </p>
         </>
       )}

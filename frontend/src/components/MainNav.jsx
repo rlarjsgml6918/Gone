@@ -1,23 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Bell, Calendar, ChevronDown, GraduationCap, Info, LayoutGrid, Landmark, Menu, Newspaper, SlidersHorizontal, Star, TrendingUp, Wallet, Gamepad2, X } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { id: 'market', label: '시장' },
-  { id: 'screener', label: '주식 카테고리' },
-  { id: 'simulator', label: '시뮬레이터', icon: '🎮' },
-  { id: 'watchlist', label: '내 관심목록', icon: '★' },
-  { id: 'news', label: '뉴스' },
-  { id: 'education', label: 'AI 주식교육' },
-  { id: 'alerts', label: '알림' },
-  { id: 'calendar', label: '캘린더' },
+  { id: 'market', label: '시장', Icon: TrendingUp },
+  { id: 'screener', label: '주식 카테고리', Icon: LayoutGrid },
+  { id: 'kis', label: '내 실계좌', Icon: Wallet },
+  { id: 'watchlist', label: '내 관심목록', Icon: Star },
+  { id: 'news', label: '뉴스', Icon: Newspaper },
+  { id: 'education', label: 'AI 주식교육', Icon: GraduationCap },
+  { id: 'alerts', label: '알림', Icon: Bell },
+  { id: 'calendar', label: '캘린더', Icon: Calendar },
 ];
 
 const MORE_ITEMS = [
-  { id: 'styles', label: '투자 스타일 헬퍼', desc: '대가들의 투자법으로 관심 종목 점검 (켜고 끄기)' },
-  { id: 'insiders', label: '미국 의원 · 유명 투자자 거래', desc: '의원 주식 공시와 13F 보유 현황' },
-  { id: 'about', label: '이용 안내 · 유의사항', desc: '데이터 출처와 한계' },
+  { id: 'styles', label: '투자 스타일 헬퍼', desc: '대가들의 투자법으로 관심 종목 점검 (켜고 끄기)', Icon: SlidersHorizontal },
+  { id: 'simulator', label: '시뮬레이터', desc: '가상 계좌 200만원으로 모의투자 연습', Icon: Gamepad2 },
+  { id: 'insiders', label: '미국 의원 · 유명 투자자 거래', desc: '의원 주식 공시와 13F 보유 현황', Icon: Landmark },
+  { id: 'about', label: '이용 안내 · 유의사항', desc: '데이터 출처와 한계', Icon: Info },
 ];
 
-/** 주요 메뉴 줄: 시장 · 내 관심목록 · 뉴스 · AI 주식교육 · 알림 · 캘린더 · 더보기 */
+// 폰 하단 탭: 가장 자주 쓰는 네 곳 + '전체'(나머지 메뉴)
+const TAB_IDS = ['market', 'kis', 'watchlist', 'news'];
+
+/** 주요 메뉴 줄 (컴퓨터·태블릿): 글자 중심, 지금 보는 곳은 진하게 */
 export function MainNav({ view, onChange, alertBadge }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ left: 0, top: 0 });
@@ -46,44 +51,46 @@ export function MainNav({ view, onChange, alertBadge }) {
   const toggleMore = () => {
     if (!moreOpen) {
       const r = moreBtnRef.current?.getBoundingClientRect();
-      if (r) setMenuPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 296)), top: r.bottom + 2 });
+      if (r) setMenuPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 312)), top: r.bottom + 4 });
     }
     setMoreOpen((v) => !v);
   };
 
   const tab = (active) =>
-    `relative inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
-      active ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-700 hover:text-blue-700'
+    `relative inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-b-2 px-3 py-3 text-[15px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
+      active ? 'border-slate-900 font-bold text-slate-900' : 'border-transparent font-semibold text-slate-500 hover:text-slate-900'
     }`;
 
   return (
     <nav aria-label="주요 메뉴" className="-mx-1 flex items-center overflow-x-auto px-1 [scrollbar-width:none]">
       {NAV_ITEMS.map((it) => (
         <button key={it.id} type="button" onClick={() => onChange(it.id)} aria-current={view === it.id ? 'page' : undefined} className={tab(view === it.id)}>
-          {it.icon && <span aria-hidden="true" className="text-amber-500">{it.icon}</span>}
           {it.label}
           {it.id === 'alerts' && alertBadge > 0 && (
-            <span className="ml-0.5 rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-4 text-white" aria-label={`새 알림 ${alertBadge}개`}>{alertBadge}</span>
+            <span className="ml-0.5 rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-4 text-white" aria-label={`새 알림 ${alertBadge}개`}>{alertBadge}</span>
           )}
         </button>
       ))}
 
       <div ref={moreRef} className="relative shrink-0">
         <button ref={moreBtnRef} type="button" onClick={toggleMore} aria-haspopup="menu" aria-expanded={moreOpen} className={tab(moreActive)}>
-          더보기 <span aria-hidden="true" className={`text-[10px] transition-transform ${moreOpen ? 'rotate-180' : ''}`}>▾</span>
+          더보기 <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
         </button>
         {moreOpen && (
-          <ul role="menu" style={{ left: menuPos.left, top: menuPos.top }} className="fixed z-[60] w-72 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          <ul role="menu" style={{ left: menuPos.left, top: menuPos.top }} className="fixed z-[60] w-80 rounded-2xl bg-white p-2 shadow-[0_8px_30px_rgba(25,31,40,0.14)] ring-1 ring-slate-200">
             {MORE_ITEMS.map((m) => (
               <li key={m.id} role="none">
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => { setMoreOpen(false); onChange(m.id); }}
-                  className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none"
                 >
-                  <span className="block text-sm font-semibold text-slate-900">{m.label}</span>
-                  <span className="block text-xs text-slate-500">{m.desc}</span>
+                  <m.Icon size={20} aria-hidden="true" className="shrink-0 text-slate-500" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900">{m.label}</span>
+                    <span className="block text-xs text-slate-500">{m.desc}</span>
+                  </span>
                 </button>
               </li>
             ))}
@@ -94,91 +101,101 @@ export function MainNav({ view, onChange, alertBadge }) {
   );
 }
 
-/** 모바일 메뉴: ☰ 버튼을 누르면 왼쪽에서 메뉴 목록이 펼쳐짐 (컴퓨터 화면에서는 숨김) */
-export function MobileMenu({ view, onChange, alertBadge }) {
-  const [open, setOpen] = useState(false);
-  const openerRef = useRef(null);
+/** 폰 하단 탭바 (화면 맨 아래에 고정). 컴퓨터에서는 숨김 */
+export function BottomTabBar({ view, onChange, alertBadge, menuOpen, onOpenMenu }) {
+  const tabs = TAB_IDS.map((id) => NAV_ITEMS.find((n) => n.id === id));
+  const inMore = !TAB_IDS.includes(view);
+  const btn = (active) =>
+    `relative flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 pb-1.5 pt-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
+      active ? 'text-slate-900' : 'text-slate-400'
+    }`;
+  return (
+    <nav aria-label="하단 메뉴" className="fixed inset-x-0 bottom-0 z-[65] border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+      <ul className="mx-auto flex max-w-xl">
+        {tabs.map((t) => (
+          <li key={t.id} className="flex min-w-0 flex-1">
+            <button type="button" onClick={() => onChange(t.id)} aria-current={view === t.id ? 'page' : undefined} className={btn(view === t.id)}>
+              <t.Icon size={24} strokeWidth={view === t.id ? 2.4 : 2} aria-hidden="true" fill={t.id === 'watchlist' && view === t.id ? 'currentColor' : 'none'} />
+              <span className="truncate">{t.label.replace('내 ', '')}</span>
+            </button>
+          </li>
+        ))}
+        <li className="flex min-w-0 flex-1">
+          <button type="button" onClick={onOpenMenu} aria-haspopup="dialog" aria-expanded={menuOpen}
+                  aria-label={alertBadge > 0 ? `전체 메뉴 열기, 새 알림 ${alertBadge}개` : '전체 메뉴 열기'} className={btn(inMore || menuOpen)}>
+            <span className="relative">
+              <Menu size={24} strokeWidth={inMore || menuOpen ? 2.4 : 2} aria-hidden="true" />
+              {alertBadge > 0 && <span className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" aria-hidden="true" />}
+            </span>
+            <span>전체</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+/** 폰 전체 메뉴: 아래에서 올라오는 시트. 하단 탭바의 '전체'를 누르면 열림 */
+export function MobileMenu({ view, onChange, alertBadge, open, onClose }) {
   const closeRef = useRef(null);
 
-  // 열리면 닫기 버튼으로 포커스, Esc로 닫기, 뒤쪽 화면 스크롤 잠금. 닫히면 ☰ 버튼으로 포커스 복귀
+  // 열리면 닫기 버튼으로 포커스, Esc로 닫기, 뒤쪽 화면 스크롤 잠금
   useEffect(() => {
     if (!open) return undefined;
-    const opener = openerRef.current;
     closeRef.current?.focus();
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
-      opener?.focus();
     };
-  }, [open]);
+  }, [open, onClose]);
 
-  const pick = (id) => {
-    setOpen(false);
-    onChange(id);
-  };
-  const item = (active) =>
-    `flex w-full cursor-pointer items-center gap-2 rounded-xl px-4 py-3 text-left text-base font-semibold transition-colors ${
-      active ? 'bg-blue-50 text-blue-700' : 'text-slate-800 hover:bg-slate-100'
-    }`;
+  if (!open) return null;
+  const pick = (id) => { onClose(); onChange(id); };
+  const row = (active) =>
+    `flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors ${active ? 'bg-slate-100' : 'hover:bg-slate-50'}`;
 
   return (
-    <div className="sm:hidden">
-      <button
-        ref={openerRef}
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={alertBadge > 0 ? `메뉴 열기, 새 알림 ${alertBadge}개` : '메뉴 열기'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-        {alertBadge > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" aria-hidden="true" />}
-      </button>
-
-      {open && (
-        <div className="fixed inset-0 z-[70]">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} aria-hidden="true" />
-          <nav role="dialog" aria-modal="true" aria-label="전체 메뉴" className="absolute inset-y-0 left-0 flex w-[19rem] max-w-[85vw] flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <p className="text-lg font-black tracking-tight text-blue-700" translate="no">Geoni's Stock Vibe</p>
-              <button ref={closeRef} type="button" onClick={() => setOpen(false)} aria-label="메뉴 닫기"
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-xl leading-none text-slate-500 hover:bg-slate-100">×</button>
-            </div>
-            <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
-              {NAV_ITEMS.map((it) => (
-                <li key={it.id}>
-                  <button type="button" onClick={() => pick(it.id)} aria-current={view === it.id ? 'page' : undefined} className={item(view === it.id)}>
-                    <span className="w-6 text-center" aria-hidden="true">{it.icon ?? '·'}</span>
-                    {it.label}
-                    {it.id === 'alerts' && alertBadge > 0 && (
-                      <span className="ml-auto rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white" aria-label={`새 알림 ${alertBadge}개`}>{alertBadge}</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-              <li role="presentation" className="px-4 pb-1 pt-4 text-xs font-bold text-slate-500">더보기</li>
-              {MORE_ITEMS.map((m) => (
-                <li key={m.id}>
-                  <button type="button" onClick={() => pick(m.id)} aria-current={view === m.id ? 'page' : undefined} className={item(view === m.id)}>
-                    <span className="w-6 text-center" aria-hidden="true">·</span>
-                    <span>
-                      {m.label}
-                      <span className="block text-xs font-normal text-slate-500">{m.desc}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
+    <div className="fixed inset-0 z-[70] sm:hidden">
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
+      <nav role="dialog" aria-modal="true" aria-label="전체 메뉴"
+           className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(25,31,40,0.16)]">
+        <div className="flex items-center justify-between px-5 pb-1 pt-4">
+          <p className="text-lg font-extrabold text-slate-900" translate="no">전체</p>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="메뉴 닫기"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">
+            <X size={22} aria-hidden="true" />
+          </button>
         </div>
-      )}
+        <ul className="flex-1 overflow-y-auto px-2 pb-3">
+          {NAV_ITEMS.map((it) => (
+            <li key={it.id}>
+              <button type="button" onClick={() => pick(it.id)} aria-current={view === it.id ? 'page' : undefined} className={row(view === it.id)}>
+                <it.Icon size={22} aria-hidden="true" className="shrink-0 text-slate-500" />
+                <span className="flex-1 text-base font-semibold text-slate-900">{it.label}</span>
+                {it.id === 'alerts' && alertBadge > 0 && (
+                  <span className="rounded-full bg-red-500 px-2 text-xs font-bold leading-5 text-white" aria-label={`새 알림 ${alertBadge}개`}>{alertBadge}</span>
+                )}
+              </button>
+            </li>
+          ))}
+          <li role="presentation" className="px-3 pb-1 pt-4 text-xs font-bold text-slate-500">더보기</li>
+          {MORE_ITEMS.map((m) => (
+            <li key={m.id}>
+              <button type="button" onClick={() => pick(m.id)} aria-current={view === m.id ? 'page' : undefined} className={row(view === m.id)}>
+                <m.Icon size={22} aria-hidden="true" className="shrink-0 text-slate-500" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold text-slate-900">{m.label}</span>
+                  <span className="block text-xs text-slate-500">{m.desc}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

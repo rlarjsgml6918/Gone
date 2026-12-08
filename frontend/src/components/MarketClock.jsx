@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { fetchMarketClock } from '../api';
 
 const REFRESH_MS = 60 * 1000;
@@ -33,7 +34,7 @@ function MarketChip({ m, now }) {
   const left = new Date(m.target_at).getTime() - now;
   const s = m.session;
   const isOpen = m.status === 'open';
-  const flag = m.market === 'KR' ? '🇰🇷' : '🇺🇸';
+  const flag = m.market === 'KR' ? '한국' : '미국';
   const what = m.target_kind === 'close' ? '마감까지' : '개장까지';
   // 자세한 정규장 시간·주의사항은 마우스를 올리면 보이는 설명으로
   const notes = [
@@ -47,15 +48,15 @@ function MarketChip({ m, now }) {
 
   return (
     <li title={notes} role="timer" aria-label={`${m.name} ${m.label}, ${what} ${formatLeft(left)}. ${notes}`}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs">
-      <span aria-hidden="true">{flag}</span>
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs">
+      <span aria-hidden="true" className="font-bold text-slate-700">{flag}</span>
       <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 font-bold ${BADGE[m.status] || BADGE.closed}`}>
         {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
         {m.label}
       </span>
       <span className="text-slate-500">{what}</span>
       <span className={`font-bold tabular-nums ${isOpen ? 'text-emerald-700' : 'text-slate-800'}`}>{formatLeft(left)}</span>
-      {warn && <span className="text-amber-700" aria-hidden="true">⚠</span>}
+      {warn && <TriangleAlert size={13} className="text-amber-600" aria-hidden="true" />}
     </li>
   );
 }
@@ -103,10 +104,9 @@ export function MarketClock() {
   const nowDate = new Date(now);
   return (
     <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-nowrap items-center gap-x-2 overflow-x-auto whitespace-nowrap sm:flex-wrap sm:gap-y-1 sm:whitespace-normal [scrollbar-width:none]">
-      <p className="inline-flex shrink-0 items-baseline gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs text-white tabular-nums">
-        <span aria-hidden="true">🕐</span>
-        <span className="font-bold">{kstTime.format(nowDate)}</span>
-        <span className="text-slate-300">{kstDate.format(nowDate)} · 뉴욕 {nyTime.format(nowDate)}</span>
+      <p className="inline-flex shrink-0 items-baseline gap-1.5 px-1 text-xs text-slate-500 tabular-nums">
+        <span className="font-bold text-slate-900">{kstTime.format(nowDate)}</span>
+        <span>{kstDate.format(nowDate)} · 뉴욕 {nyTime.format(nowDate)}</span>
       </p>
       {data?.markets ? (
         <ul className="contents">

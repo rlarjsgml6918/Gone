@@ -136,6 +136,32 @@ export function fetchSimAccount(visit, signal) {
   return getJson('/api/sim/account', { visit: visit ? 'true' : 'false' }, signal);
 }
 
+/** 한국투자증권 내 실계좌 (조회 전용). env: 'real' | 'paper' */
+export function fetchKisBalance(env, signal) {
+  return getJson('/api/kis/balance', { env }, signal);
+}
+
+export function fetchKisStatus(signal) {
+  return getJson('/api/kis/status', {}, signal);
+}
+
+/** 내가 직접 입력한 보유 종목(예: 토스증권)과 평가손익 */
+export function fetchManualHoldings(signal) {
+  return getJson('/api/manual/holdings', {}, signal);
+}
+
+/** 한 종목 추가·수정 (같은 종목이면 덮어씀). avgPrice: 국내 원, 미국 달러 */
+export function saveManualHolding({ ticker, name, qty, avgPrice }) {
+  return postJson('/api/manual/holdings', { ticker, name, qty, avg_price: avgPrice });
+}
+
+export async function deleteManualHolding(ticker) {
+  const res = await fetch(`${API_BASE_URL}/api/manual/holdings/${encodeURIComponent(ticker)}`, { method: 'DELETE' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error || data.detail) throw new Error(data.error || '삭제하지 못했어요.');
+  return data;
+}
+
 /** 시뮬레이터: 시장가 주문 (side: buy | sell) */
 export function placeSimOrder({ ticker, side, qty, name }) {
   return postJson('/api/sim/order', { ticker, side, qty, name });

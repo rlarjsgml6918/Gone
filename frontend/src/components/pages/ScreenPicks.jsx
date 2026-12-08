@@ -50,7 +50,7 @@ function PickCard({ pick, rank, onSelectStock }) {
       {pick.risk && <p className="mt-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs leading-relaxed text-amber-900"><b>조심할 점 </b>{pick.risk}</p>}
       {pick.flags?.length > 0 && (
         <ul className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-slate-500" aria-label="자동 점검 결과">
-          {pick.flags.map((f) => <li key={f}>⚠ {f}</li>)}
+          {pick.flags.map((f) => <li key={f}>{f}</li>)}
         </ul>
       )}
     </li>
@@ -85,7 +85,7 @@ export function ScreenPicks({ id, size, exchange, band, onSelectStock }) {
   return (
     <section aria-labelledby="sp-title" aria-busy={!ready} className="mt-4 rounded-xl border border-blue-200 bg-blue-50/40 p-3 sm:p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 id="sp-title" className="font-bold text-slate-900"><span aria-hidden="true">✨ </span>{state.data?.style_gate?.passed === 0 ? '전문가 스타일 합격 종목' : state.data?.ai === false ? '조건을 채운 5종목' : 'AI가 고른 5종목'}</h4>
+        <h4 id="sp-title" className="font-bold text-slate-900">{state.data?.style_gate?.passed === 0 ? '전문가 스타일 합격 종목' : state.data?.ai === false ? '조건을 채운 5종목' : 'AI가 고른 5종목'}</h4>
         <p className="text-xs text-slate-500">
           {state.data?.style_gate ? '켜 둔 투자 스타일을 모두 통과한 종목 중에서' : `지금 보는 조건의 상위 후보 ${state.data?.candidates ?? 30}개 중에서 숫자 균형이 좋은 종목을 골랐어요`}
           {state.data?.style_gate && state.data?.ai === false ? ' 숫자 순으로 보여줘요' : ''}

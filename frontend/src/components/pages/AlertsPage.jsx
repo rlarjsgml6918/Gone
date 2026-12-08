@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CircleCheck } from 'lucide-react';
 import { resolveStock } from '../../api';
 import { formatPrice } from '../../utils/format';
 import { useQuotes } from '../../utils/useQuotes';
@@ -110,7 +111,7 @@ export function AlertsPage({ draft }) {
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50/50">
             {fired.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                <span aria-hidden="true">✅</span>
+                <CircleCheck size={18} aria-hidden="true" className="text-emerald-600" />
                 <span className="font-bold text-slate-900">{a.name}</span>
                 <span className="text-slate-700">{formatPrice(a.price, a.market)} {dirText(a.dir)} 도달 (그때 {formatPrice(a.triggeredPrice, a.market)})</span>
                 <span className="text-xs text-slate-500 tabular-nums">{when(a.triggeredAt)}</span>

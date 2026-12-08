@@ -37,8 +37,8 @@ function getVisit() {
 function Summary({ v }) {
   const card = 'rounded-xl border border-slate-200 bg-white p-4';
   return (
-    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div className={card}>
+    <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={`${card} col-span-2 md:col-span-1`}>
         <dt className="text-xs font-semibold text-slate-500">총 자산</dt>
         <dd className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">{won(v.total)}</dd>
         <dd className="text-xs text-slate-500">시작 {won(v.initial)}</dd>
@@ -53,7 +53,7 @@ function Summary({ v }) {
         <dd className={`mt-1 text-2xl font-extrabold tabular-nums ${tone(v.day_change_krw)}`}>{signedWon(v.day_change_krw)}</dd>
         <dd className="text-xs text-slate-500">전일 종가 대비</dd>
       </div>
-      <div className={card}>
+      <div className={`${card} col-span-2 md:col-span-1`}>
         <dt className="text-xs font-semibold text-slate-500">현금 · 주식 평가금액</dt>
         <dd className="mt-1 text-lg font-bold tabular-nums text-slate-900">{won(v.cash)}</dd>
         <dd className="text-xs tabular-nums text-slate-500">주식 {won(v.stock_value)} · 실현손익 <span className={tone(v.realized_krw)}>{signedWon(v.realized_krw)}</span></dd>
@@ -280,7 +280,7 @@ function Advice({ tickersKey, onSelectStock, onGoStyles }) {
               <div>
                 <h4 className="text-xs font-bold text-slate-500">이렇게 판단했어요</h4>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-800">{it.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-                {it.notes.map((n) => <p key={n} className="mt-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs leading-relaxed text-amber-900">💡 {n}</p>)}
+                {it.notes.map((n) => <p key={n} className="mt-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs leading-relaxed text-amber-900">{n}</p>)}
                 {summaries[it.ticker] && <p className="mt-2 text-sm leading-relaxed text-slate-700"><b className="text-slate-900">뉴스 요약 </b>{summaries[it.ticker]}</p>}
               </div>
               <div>
@@ -325,7 +325,7 @@ function ExpertView({ it, enabledCount, loading, onGoStyles }) {
   return (
     <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h4 className="text-xs font-bold text-slate-600">🧑‍🏫 전문가 시점으로 보면</h4>
+        <h4 className="text-xs font-bold text-slate-600">전문가 시점으로 보면</h4>
         <p className="text-sm text-slate-800" role="status">
           켜 둔 {it.styles.length}개 스타일 중 <b className="text-emerald-700">{good}개는 좋게</b>, <b className="text-slate-900">{bad}개는 안 좋게</b> 봐요.
         </p>

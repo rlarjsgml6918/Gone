@@ -16,7 +16,7 @@ export function StockList({ categories, onSelectStock }) {
       {/* Category Tabs */}
       <div className="mb-6">
         <h3 className="text-2xl font-bold text-slate-900 mb-4 flex flex-wrap items-center gap-2">
-          <span><span aria-hidden="true">💡 </span>관련 수혜 예상 종목</span>
+          <span>관련 수혜 예상 종목</span>
           <span className="text-sm font-normal text-slate-500 bg-slate-200 px-3 py-0.5 rounded-full">
             총 {totalCount}개 발굴
           </span>

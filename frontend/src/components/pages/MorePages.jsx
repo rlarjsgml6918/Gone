@@ -26,7 +26,7 @@ export function AboutPage() {
     <section aria-labelledby="about-title" className="max-w-3xl">
       <PageHeader title={<span id="about-title">이용 안내 · 유의사항</span>} />
       <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">
-        <p className="font-bold">⚠️ 꼭 읽어 주세요</p>
+        <p className="font-bold">꼭 읽어 주세요</p>
         <ul className="mt-1.5 list-disc space-y-1 pl-5">
           <li>이 앱의 추천과 분석은 AI와 과거 데이터로 만든 <b>참고 자료</b>예요. 오를 거라고 확신하지 마세요.</li>
           <li>뉴스는 이미 주가에 반영됐을 수 있고, AI가 기사를 잘못 해석할 수도 있어요.</li>
