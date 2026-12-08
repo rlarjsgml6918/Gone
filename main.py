@@ -1227,6 +1227,7 @@ async def _cached_async(key, ttl, make):
 # ──────────────────────────────────────────────────────────────
 import company_profile as _cprofile
 import style_helpers as _sh
+import investor_profiles as _ip
 
 TTL_PROFILE = 7 * 24 * 3600
 TTL_STYLE_METRICS = 6 * 3600
@@ -1258,6 +1259,12 @@ async def stock_profile(ticker: str = ""):
 async def styles_api():
     """투자 스타일 헬퍼 소개 (이름, 철학, 보는 기준)"""
     return {"styles": _sh.styles_catalog()}
+
+
+@app.get("/api/investors/profiles")
+async def investor_profiles_api():
+    """투자 대가 도감 (6개 분야 × 7명): 이름·한 줄 설명·자세한 소개. 소개 자료일 뿐 추천이 아님"""
+    return _ip.catalog()
 
 
 @app.get("/api/styles/evaluate")

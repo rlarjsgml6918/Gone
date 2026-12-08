@@ -171,14 +171,18 @@ export function ManualHoldings({ onSelectStock }) {
                       <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })} className="cursor-pointer text-left hover:text-violet-300 hover:underline">
                         {p.name}<span className="ml-1.5 text-xs font-normal text-slate-500">{p.ticker}</span>
                       </button>
-                      <span className="mt-0.5 block text-xs font-normal tabular-nums text-slate-500 sm:hidden">{p.qty.toLocaleString('ko-KR')}주 · 평균 {local(p.avg_price, p.market)}{p.price == null ? '' : ` · 현재 ${local(p.price, p.market)}`}</span>
+                      <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs font-normal tabular-nums text-slate-500 sm:hidden">
+                        <span className="whitespace-nowrap">{p.qty.toLocaleString('ko-KR')}주</span>
+                        <span className="whitespace-nowrap">평균 {local(p.avg_price, p.market)}</span>
+                        {p.price != null && <span className="whitespace-nowrap">현재 {local(p.price, p.market)}</span>}
+                      </span>
                     </th>
                     <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{p.qty.toLocaleString('ko-KR')}주</td>
                     <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{local(p.avg_price, p.market)}</td>
                     <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{p.price == null ? '—' : local(p.price, p.market)}</td>
                     <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{won(p.value_krw)}</td>
                     <td className={`px-3 py-2 text-right font-semibold tabular-nums ${tone(p.pnl_krw)}`}>{signedWon(p.pnl_krw)}<span className="block text-xs">{signedPct(p.pnl_rate)}</span></td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <td className="whitespace-nowrap px-1 py-2 text-right sm:px-3">
                       {confirmDel === p.ticker ? (
                         <span className="inline-flex items-center gap-1.5">
                           <button type="button" onClick={() => remove(p.ticker)} className="cursor-pointer rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-500">삭제</button>

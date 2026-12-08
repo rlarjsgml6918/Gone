@@ -18,23 +18,25 @@ const STANCE_CHIP = {
   warn: 'bg-amber-50 text-amber-800',
   bad: 'bg-red-50 text-red-700',
 };
-const BAR_SHADES = ['bg-blue-600', 'bg-blue-500', 'bg-blue-400', 'bg-blue-300', 'bg-slate-300'];
+// 비중 막대 전용: 종목이 구분되게 서로 다른 색 (앱 기본 보라 계열과 별개)
+const BAR_COLORS = ['bg-red-500', 'bg-orange-500', 'bg-yellow-400', 'bg-green-500', 'bg-sky-500', 'bg-indigo-500', 'bg-pink-500', 'bg-teal-500', 'bg-lime-500', 'bg-amber-700', 'bg-fuchsia-500', 'bg-slate-500'];
+const barColor = (i) => BAR_COLORS[i % BAR_COLORS.length];
 
 function WeightBar({ positions }) {
   const rows = positions.filter((p) => p.weight != null);
   if (!rows.length) return null;
   return (
     <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img"
+      <div className="flex h-4 overflow-hidden rounded-full bg-slate-100" role="img"
            aria-label={`종목 비중: ${rows.map((p) => `${p.name} ${p.weight.toFixed(0)}%`).join(', ')}`}>
         {rows.map((p, i) => (
-          <div key={p.ticker} className={`${BAR_SHADES[Math.min(i, BAR_SHADES.length - 1)]} border-r border-white last:border-r-0`} style={{ width: `${p.weight}%` }} />
+          <div key={p.ticker} className={`${barColor(i)} border-r border-white last:border-r-0`} style={{ width: `${p.weight}%` }} />
         ))}
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
         {rows.map((p, i) => (
           <li key={p.ticker} className="inline-flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-sm ${BAR_SHADES[Math.min(i, BAR_SHADES.length - 1)]}`} aria-hidden="true" />
+            <span className={`h-2 w-2 rounded-sm ${barColor(i)}`} aria-hidden="true" />
             {p.name} <span className="tabular-nums">{p.weight.toFixed(0)}%</span>
           </li>
         ))}
@@ -110,6 +112,7 @@ function AiSummary() {
 
 /** 내 종목 점검: 실계좌 + 직접 입력 종목을 합쳐서 비중·손익·살펴볼 점을 보여줘요. 사라·팔라는 말은 하지 않는 참고용이에요 */
 export function PortfolioReview({ onSelectStock }) {
+  const [open, setOpen] = useState(false);
   const { data: d, error } = useLivePoll((signal) => fetchPortfolioReview(signal), 0, []);
 
   if (error) return <p role="alert" className="mt-6 text-sm text-slate-600">내 종목 점검을 불러오지 못했어요.</p>;
@@ -122,40 +125,47 @@ export function PortfolioReview({ onSelectStock }) {
       <h3 id="review-title" className="text-base font-bold text-slate-900">내 종목 점검</h3>
       <p className="mt-0.5 text-xs text-slate-500">실계좌와 직접 입력한 종목을 합쳐서 봤어요 · {d.generated_at} 기준 · 참고용이에요</p>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div><dt className="text-xs text-slate-500">종목 수</dt><dd className="text-sm font-bold tabular-nums text-slate-900">{f.count}개</dd></div>
-        <div><dt className="text-xs text-slate-500">평가금액 합계</dt><dd className="text-sm font-bold tabular-nums text-slate-900">{won(f.total_value)}</dd></div>
-        <div className="col-span-2 sm:col-span-1">
-          <dt className="text-xs text-slate-500">전체 손익</dt>
-          <dd className={`text-sm font-bold tabular-nums ${tone(f.pnl)}`}>{won(f.pnl)} ({pct(f.pnl_rate)})</dd>
-        </div>
-      </dl>
+      <div className="mt-3"><WeightBar positions={d.positions} /></div>
 
-      <div className="mt-4"><WeightBar positions={d.positions} /></div>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className="text-sm tabular-nums text-slate-700">{f.count}개 · {won(f.total_value)} · <span className={`font-semibold ${tone(f.pnl)}`}>{pct(f.pnl_rate)}</span></p>
+        <button type="button" aria-expanded={open} aria-controls="review-detail" onClick={() => setOpen((v) => !v)}
+                className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          {open ? '접기' : '자세히 보기'}
+        </button>
+      </div>
 
-      {d.checkpoints.length > 0 && (
-        <ul className="mt-5 space-y-3">
-          {d.checkpoints.map((c) => {
-            const lv = LEVEL[c.level] || LEVEL.info;
-            return (
-              <li key={c.id} className="flex gap-2.5">
-                <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${lv.dot}`} aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900"><span className="sr-only">{lv.tag}: </span>{c.title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{c.detail}</p>
-                </div>
-              </li>
-            );
-          })}
+      {open && (
+        <div id="review-detail">
+        {d.checkpoints.length > 0 && (
+          <ul className="mt-4 space-y-3">
+            {d.checkpoints.map((c) => {
+              const lv = LEVEL[c.level] || LEVEL.info;
+              return (
+                <li key={c.id} className="flex gap-2.5">
+                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${lv.dot}`} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900"><span className="sr-only">{lv.tag}: </span>{c.title}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{c.detail}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <ul className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
+          {d.positions.map((p) => <StockRow key={p.ticker} p={p} onSelectStock={onSelectStock} />)}
         </ul>
+        </div>
       )}
 
-      <ul className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
-        {d.positions.map((p) => <StockRow key={p.ticker} p={p} onSelectStock={onSelectStock} />)}
-      </ul>
-
-      <AiSummary />
-      <p className="mt-3 text-xs text-slate-500">숫자는 모두 컴퓨터가 계산했고 AI는 정리만 해요. 사고팔라는 조언이나 가격 예측이 아니고, 투자 판단과 책임은 본인에게 있어요.</p>
+      {open && (
+        <>
+          <AiSummary />
+          <p className="mt-3 text-xs text-slate-500">숫자는 모두 컴퓨터가 계산했고 AI는 정리만 해요. 사고팔라는 조언이나 가격 예측이 아니고, 투자 판단과 책임은 본인에게 있어요.</p>
+        </>
+      )}
     </section>
   );
 }

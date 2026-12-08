@@ -46,7 +46,11 @@ function Holdings({ positions, onSelectStock }) {
                         className="cursor-pointer text-left hover:text-violet-300 hover:underline">
                   {p.name}<span className="ml-1.5 text-xs font-normal text-slate-500">{p.ticker}</span>
                 </button>
-                <span className="mt-0.5 block text-xs font-normal tabular-nums text-slate-500 sm:hidden">{p.qty.toLocaleString('ko-KR')}주 · 평균 {won(p.avg_price)} · 현재 {won(p.price)}</span>
+                <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs font-normal tabular-nums text-slate-500 sm:hidden">
+                  <span className="whitespace-nowrap">{p.qty.toLocaleString('ko-KR')}주</span>
+                  <span className="whitespace-nowrap">평균 {won(p.avg_price)}</span>
+                  <span className="whitespace-nowrap">현재 {won(p.price)}</span>
+                </span>
               </th>
               <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{p.qty.toLocaleString('ko-KR')}주</td>
               <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{won(p.avg_price)}</td>

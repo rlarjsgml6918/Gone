@@ -42,23 +42,16 @@ function MarketCard({ m, now }) {
 
   return (
     <li role="timer" aria-label={`${country} 증시 ${m.label}, ${what} ${formatLeft(left)}. 정규장 ${hours}${kstHours ? `, ${kstHours}` : ''}. ${notes.join('. ')}`}
-        className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:min-w-[10.5rem]">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-bold text-slate-900">{country}</span>
-        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${BADGE[m.status] || BADGE.closed}`}>
-          {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
-          {m.label}
-        </span>
-      </div>
-      <p className="mt-1.5 text-[11px] text-slate-500">{what}</p>
-      <p className={`text-base font-bold leading-tight tabular-nums sm:text-lg ${isOpen ? 'text-emerald-700' : 'text-slate-900'}`}>{formatLeft(left)}</p>
-      <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-        {hours}
-        {kstHours && <span className="block">{kstHours}</span>}
-        {notes.map((n) => (
-          <span key={n} className="mt-0.5 flex items-center gap-1 text-amber-700"><TriangleAlert size={11} aria-hidden="true" className="shrink-0" />{n}</span>
-        ))}
-      </p>
+        className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs">
+      <span className="w-8 shrink-0 text-sm font-bold text-slate-900">{country}</span>
+      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${BADGE[m.status] || BADGE.closed}`}>
+        {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
+        {m.label}
+      </span>
+      <span className="text-slate-500">{what}</span>
+      <span className={`font-bold tabular-nums ${isOpen ? 'text-emerald-700' : 'text-slate-900'}`}>{formatLeft(left)}</span>
+      <span className="ml-auto text-slate-500">{hours}{kstHours && ` · ${kstHours}`}</span>
+      {notes.length > 0 && <TriangleAlert size={12} className="text-amber-600" aria-hidden="true" title={notes.join(' / ')} />}
     </li>
   );
 }
@@ -106,14 +99,14 @@ export function MarketClock() {
   return (
     <section aria-label="한국·미국 증시 개장 시간">
       {data?.markets ? (
-        <ul className="grid grid-cols-2 gap-2">
+        <ul className="space-y-1.5">
           {data.markets.map((m) => <MarketCard key={m.market} m={m} now={now} />)}
         </ul>
       ) : error ? (
         <p role="alert" className="text-xs text-slate-600">장 시간 정보를 불러오지 못했어요.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-2" aria-hidden="true">
-          <div className="h-[6.5rem] animate-pulse rounded-xl bg-slate-100" /><div className="h-[6.5rem] animate-pulse rounded-xl bg-slate-100" />
+        <div className="space-y-1.5" aria-hidden="true">
+          <div className="h-9 animate-pulse rounded-lg bg-slate-100" /><div className="h-9 animate-pulse rounded-lg bg-slate-100" />
         </div>
       )}
     </section>

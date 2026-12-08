@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchStyles } from '../../api';
 import { toggleStyle, useEnabledStyles } from '../../utils/watchlist';
 import { PageHeader } from './PageHeader';
+import { InvestorGuide } from './InvestorGuide';
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -18,10 +19,11 @@ function Switch({ checked, onChange, label }) {
   );
 }
 
-/** 더보기 ▸ 투자 스타일 헬퍼: 유명 투자자들의 공개된 원칙을 숫자 기준으로 옮긴 규칙을 켜고 끄는 화면 */
+/** 더보기 ▸ 투자 대가 헬퍼: 유명 투자자들의 공개된 원칙을 숫자 기준으로 옮긴 규칙을 켜고 끄는 화면 */
 export function StylesPage({ onGoWatchlist }) {
   const [state, setState] = useState({ styles: null, error: null });
   const enabled = useEnabledStyles();
+  const [tab, setTab] = useState('guide');
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -33,8 +35,18 @@ export function StylesPage({ onGoWatchlist }) {
 
   return (
     <section aria-labelledby="sty-title" className="max-w-4xl">
-      <PageHeader title={<span id="sty-title">투자 스타일 헬퍼</span>}
-                  desc="유명 투자자들의 투자 방식으로 내 관심 종목을 점검해 보는 도우미예요. 마음에 드는 스타일을 켜 보세요." />
+      <PageHeader title={<span id="sty-title">투자 대가 헬퍼</span>}
+                  desc="세계적으로 유명한 투자자들의 방식을 살펴보고, 마음에 드는 분은 담아 두거나 점검 규칙으로 켜 보세요." />
+
+      <div role="tablist" aria-label="보기 방식" className="mb-1 flex gap-1 rounded-xl bg-slate-100 p-1 sm:w-fit">
+        {[['guide', '대가 도감'], ['rules', '점검 규칙 켜고 끄기']].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                  className={`flex-1 cursor-pointer whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${tab === id ? 'bg-slate-300 text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
+        ))}
+      </div>
+
+      {tab === 'guide' && <InvestorGuide />}
+      {tab === 'rules' && <>
 
       <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">
         <p className="font-bold">이렇게 이해해 주세요</p>
@@ -76,6 +88,7 @@ export function StylesPage({ onGoWatchlist }) {
         지금 <b className="text-slate-900">{enabled.length}개</b> 켜져 있어요. 켜 둔 스타일은 <b>내 관심목록</b>의 &lsquo;지금 어떻게 할까?&rsquo;에 반영돼요.
         <button type="button" onClick={onGoWatchlist} className="ml-2 cursor-pointer font-semibold text-violet-300 underline underline-offset-2">내 관심목록 보러 가기</button>
       </p>
+      </>}
     </section>
   );
 }

@@ -42,7 +42,7 @@ export function StyleGateNote({ gate, emptyLabel = '추천' }) {
               </ul>
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-600">더 많이 보고 싶다면 <b>더보기 ▸ 투자 스타일 헬퍼</b>에서 스타일을 줄이거나 꺼 보세요.</p>
+          <p className="mt-2 text-xs text-slate-600">더 많이 보고 싶다면 <b>더보기 ▸ 투자 대가 헬퍼</b>에서 스타일을 줄이거나 꺼 보세요.</p>
         </>
       )}
       <p className="mt-1.5 text-[11px] text-slate-500">&lsquo;합격&rsquo;은 숫자 기준을 채웠다는 뜻이지, 오를 거라는 보장이 아니에요.</p>

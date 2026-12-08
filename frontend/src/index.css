@@ -112,6 +112,9 @@
 @layer base {
   /* 스크롤 상자 안의 숨은 글자(sr-only)는 absolute라서, 상자가 위치 기준이 아니면 상자 밖으로 삐져나가 폰에서 화면 폭을 늘려 버림 */
   .overflow-x-auto, .overflow-auto, .overflow-y-auto { position: relative; }
+  /* 폰: 좌우로 끌 때 페이지 전체가 밀리거나 가로 스크롤 상자 끝에서 화면이 같이 튕기지 않게 */
+  .overflow-x-auto { overscroll-behavior-x: contain; }
+  html, body { overflow-x: clip; overscroll-behavior-x: none; }
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -269,3 +272,12 @@ html[data-font="xlarge"] { font-size: 125%; }
 /* 간편 화면은 글자를 적어도 '크게'로, 어려운 정보(data-adv)는 숨김 */
 html[data-simple="on"][data-font="normal"] { font-size: 112.5%; }
 html[data-simple="on"] [data-adv] { display: none !important; }
+
+/* 레이어 밖에 둬야 text-sm 같은 유틸리티 클래스보다 우선함 */
+/* iOS 사파리는 글자 크기가 16px보다 작은 입력칸을 누르면 화면을 확대해 버림 → 폰에서는 16px로 */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select { font-size: 16px; }
+}
+
+/* 표 칸 안의 숫자는 쉼표 자리에서 끊어져 '-4, / 950원'처럼 두 줄이 되지 않게 */
+td.tabular-nums, th.tabular-nums { white-space: nowrap; }

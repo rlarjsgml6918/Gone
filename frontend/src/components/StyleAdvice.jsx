@@ -72,7 +72,7 @@ export function StyleAdvice({ list, onSelectStock, onGoStyles }) {
 
       {enabled.length === 0 && (
         <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-600">
-          켜져 있는 투자 스타일이 없어요. <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-violet-300 underline">투자 스타일 헬퍼</button>에서 하나 이상 켜 보세요.
+          켜져 있는 투자 스타일이 없어요. <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-violet-300 underline">투자 대가 헬퍼</button>에서 하나 이상 켜 보세요.
         </p>
       )}
       {enabled.length > 0 && error && !loading && <p role="alert" className="mt-3 text-sm text-slate-600">{error}</p>}

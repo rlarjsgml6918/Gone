@@ -42,6 +42,14 @@ export function toggleStyle(id) {
   styles.set(cur.includes(id) ? cur.filter((s) => s !== id) : [...cur, id]);
 }
 
+// 내가 담아 둔 투자 대가 (도감에서 ★): ['buffett', ...]
+const favInvestors = createStore('gsv.investors', []);
+export const useFavInvestors = favInvestors.use;
+export function toggleFavInvestor(id) {
+  const cur = favInvestors.get();
+  favInvestors.set(cur.includes(id) ? cur.filter((s) => s !== id) : [...cur, id]);
+}
+
 // 최근 본 종목: [{ ticker, name, market }] 최신순 최대 8개 (검색창을 눌렀을 때 보여줌)
 const recent = createStore('gsv.recent', []);
 export const useRecent = recent.use;

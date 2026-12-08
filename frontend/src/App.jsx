@@ -294,7 +294,7 @@ export function App() {
         </Suspense>
       )}
 
-      <footer className="border-t border-slate-200 bg-white py-5 text-center text-slate-500 text-xs">
+      <footer className="border-t border-slate-200 bg-white px-4 py-5 text-center text-slate-500 text-xs">
         <p>© 2026 Geoni's Stock Vibe · 참고용 분석이며 투자 판단과 책임은 본인에게 있어요.</p>
       </footer>
     </div>

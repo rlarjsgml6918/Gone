@@ -98,7 +98,7 @@ export function LiveRank({ onSelectStock }) {
                         type="button"
                         onFocus={() => setHover(r)}
                         onClick={(e) => { e.stopPropagation(); onSelectStock({ ticker: r.ticker, name: r.name }); }}
-                        className="min-w-0 max-w-[6.5rem] cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline sm:max-w-none"
+                        className="min-w-0 max-w-[10rem] cursor-pointer text-left line-clamp-2 sm:line-clamp-none font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline sm:max-w-none"
                       >
                         {r.name}
                       </button>

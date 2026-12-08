@@ -72,6 +72,30 @@ export function ChatBot({ open, onClose, onSelectStock }) {
   }, [open, onClose]);
   useEffect(() => () => ctrlRef.current?.abort(), []);
 
+  // 폰: 열려 있는 동안 뒤 화면이 같이 스크롤되지 않게 잠그고, 키보드가 올라오면 보이는 영역(visualViewport)에 맞춰 채팅창 크기를 줄임
+  const boxRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const vv = window.visualViewport;
+    const fit = () => {
+      const el = boxRef.current;
+      if (!el || !vv) return;
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+      window.scrollTo(0, 0);
+    };
+    fit();
+    vv?.addEventListener('resize', fit);
+    vv?.addEventListener('scroll', fit);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      vv?.removeEventListener('resize', fit);
+      vv?.removeEventListener('scroll', fit);
+    };
+  }, [open]);
+
   // 새 글이 생기면 맨 아래로
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages.length, busy, open]);
 
@@ -99,7 +123,7 @@ export function ChatBot({ open, onClose, onSelectStock }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[80]">
+    <div ref={boxRef} className="fixed inset-x-0 top-0 z-[80] h-dvh overscroll-contain">
       <div className="absolute inset-0 bg-black/30 sm:bg-transparent" onClick={onClose} aria-hidden="true" />
       <section
         role="dialog"

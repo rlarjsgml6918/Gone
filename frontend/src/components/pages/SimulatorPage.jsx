@@ -299,7 +299,7 @@ function ExpertView({ it, enabledCount, loading, onGoStyles }) {
   if (enabledCount === 0) {
     return (
       <p className="mt-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600">
-        전문가 시점으로도 보고 싶다면 <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-violet-300 underline">투자 스타일 헬퍼</button>에서 스타일을 켜 보세요.
+        전문가 시점으로도 보고 싶다면 <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-violet-300 underline">투자 대가 헬퍼</button>에서 스타일을 켜 보세요.
       </p>
     );
   }

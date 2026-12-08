@@ -212,6 +212,11 @@ export function fetchStyles(signal) {
   return getJson('/api/styles', {}, signal);
 }
 
+/** 투자 대가 도감: { categories: [{id,name,desc}], investors: [...] } */
+export function fetchInvestorProfiles(signal) {
+  return getJson('/api/investors/profiles', {}, signal);
+}
+
 /** 관심 종목을 켜 둔 투자 스타일 기준으로 점검 */
 export function fetchStyleEvaluation(tickers, styles, signal) {
   return getJson('/api/styles/evaluate', { tickers: tickers.join(','), styles: styles.join(',') }, signal);

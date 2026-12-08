@@ -28,7 +28,7 @@ export function RankingBoard({ active = true, onSelectStock, priceBand, onPriceB
 
   return (
     <section aria-label="시장 순위" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-      <div role="tablist" aria-label="시장 보기" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
+      <div role="tablist" aria-label="시장 보기" className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">
         {TABS.map(([id, label], i) => (
           <button
             key={id}
@@ -42,7 +42,7 @@ export function RankingBoard({ active = true, onSelectStock, priceBand, onPriceB
             tabIndex={tab === id ? 0 : -1}
             onClick={() => setTab(id)}
             onKeyDown={(e) => onKey(e, i)}
-            className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-4 py-2.5 text-base font-bold transition-colors ${
+            className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2.5 text-base sm:px-4 font-bold transition-colors ${
               tab === id ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >

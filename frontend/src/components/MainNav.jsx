@@ -15,7 +15,7 @@ const NAV_ITEMS = [
 ];
 
 const MORE_ITEMS = [
-  { id: 'styles', label: '투자 스타일 헬퍼', desc: '대가들의 투자법으로 관심 종목 점검 (켜고 끄기)', Icon: SlidersHorizontal },
+  { id: 'styles', label: '투자 대가 헬퍼', desc: '유명 투자자 42명 도감 · 투자법으로 관심 종목 점검', Icon: SlidersHorizontal },
   { id: 'simulator', label: '시뮬레이터', desc: '가상 계좌 200만원으로 모의투자 연습', Icon: Gamepad2 },
   { id: 'insiders', label: '미국 의원 · 유명 투자자 거래', desc: '의원 주식 공시와 13F 보유 현황', Icon: Landmark },
   { id: 'about', label: '이용 안내 · 유의사항', desc: '데이터 출처와 한계', Icon: Info },
