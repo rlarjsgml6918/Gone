@@ -58,7 +58,7 @@ async def lifespan(_app):
     for task in tasks:
         task.cancel()
 
-app = FastAPI(title="Geoni's Stock Vibe API", lifespan=lifespan)
+app = FastAPI(title="Gone API", lifespan=lifespan)
 
 # 개발할 때 화면 서버(localhost:5173)가 이 서버에 요청하는 것만 허용. 폰에서는 이 서버가 화면까지 내려주므로(같은 주소) CORS가 필요 없음
 app.add_middleware(

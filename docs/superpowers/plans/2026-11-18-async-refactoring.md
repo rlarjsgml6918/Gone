@@ -86,7 +86,7 @@ Add try-except block capturing exceptions/timeouts/API errors and returning stan
 - [ ] **Step 2: Verify FastAPI app startup**
 
 Run: `.\venv\Scripts\python.exe -c "from main import app; print(app.title)"`
-Expected: Prints `Geoni's Stock Vibe API`
+Expected: Prints `Gone API`
 
 ---
 

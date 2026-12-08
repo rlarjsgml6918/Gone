@@ -14,7 +14,8 @@ echo.
 choice /c YN /m "정말 집 와이파이까지 여시겠습니까"
 if errorlevel 2 exit /b
 netsh advfirewall firewall delete rule name="Geonis Stock Vibe 8000" >nul 2>&1
-netsh advfirewall firewall add rule name="Geonis Stock Vibe 8000" dir=in action=allow protocol=TCP localport=8000 profile=any remoteip=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,100.64.0.0/10
+netsh advfirewall firewall delete rule name="Gone 8000" >nul 2>&1
+netsh advfirewall firewall add rule name="Gone 8000" dir=in action=allow protocol=TCP localport=8000 profile=any remoteip=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,100.64.0.0/10
 echo.
 echo  완료되었습니다. 되돌리려면 "방화벽 닫기.bat"을 실행하세요.
 echo.

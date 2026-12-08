@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo.
-echo  === Geoni's Stock Vibe (폰 접속용 시작 / 집 와이파이 + Tailscale) ===
+echo  === Gone (폰 접속용 시작 / 집 와이파이 + Tailscale) ===
 echo.
 echo  [주의] 집 와이파이에서도 접속할 수 있는 모드입니다. 집에서만 쓰세요.
 echo  기숙사·학교·카페 와이파이에서는 "폰용 시작.bat"(Tailscale 전용)을 쓰세요.

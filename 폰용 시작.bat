@@ -2,7 +2,7 @@
 chcp 65001 >nul
 set APP_ALLOW_LAN=
 echo.
-echo  === Geoni's Stock Vibe (폰 접속용 시작 / Tailscale 전용) ===
+echo  === Gone (폰 접속용 시작 / Tailscale 전용) ===
 cd /d "%~dp0"
 echo.
 findstr /b /c:"APP_PASSWORD_HASH=" .env >nul 2>&1

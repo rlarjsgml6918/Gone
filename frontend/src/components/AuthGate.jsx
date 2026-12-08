@@ -9,7 +9,7 @@ function Shell({ children }) {
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
         <div className="flex items-center gap-2">
           <Logo size={36} />
-          <span className="text-lg font-bold tracking-tight text-slate-900" translate="no">Geoni&apos;s Stock Vibe</span>
+          <span className="text-lg font-bold tracking-tight text-slate-900" translate="no">Gone</span>
         </div>
         {children}
       </div>

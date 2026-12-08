@@ -171,12 +171,12 @@ export function App() {
           <button
             type="button"
             onClick={goHome}
-            aria-label="Geoni's Stock Vibe 홈으로 이동"
+            aria-label="Gone 홈으로 이동"
             className="flex shrink-0 items-center gap-2 rounded-lg -ml-1 px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             <Logo size={32} />
             <span className="hidden sm:inline text-[17px] font-bold tracking-tight text-slate-900 whitespace-nowrap" translate="no">
-              Geoni's Stock Vibe
+              Gone
             </span>
           </button>
           <div className="min-w-0 flex-1 max-w-xl">
@@ -295,7 +295,7 @@ export function App() {
       )}
 
       <footer className="border-t border-slate-200 bg-white px-4 py-5 text-center text-slate-500 text-xs">
-        <p>© 2026 Geoni's Stock Vibe · 참고용 분석이며 투자 판단과 책임은 본인에게 있어요.</p>
+        <p>© 2026 Gone · 참고용 분석이며 투자 판단과 책임은 본인에게 있어요.</p>
       </footer>
     </div>
   );
