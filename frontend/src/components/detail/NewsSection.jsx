@@ -6,7 +6,7 @@ export function NewsSummary({ summary, loading }) {
   return (
     <section className="rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white p-5 border border-slate-700">
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300">AI</span>
+        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-violet-300">AI</span>
         <h3 className="font-bold">뉴스 핵심 요약</h3>
       </div>
 
@@ -26,7 +26,7 @@ export function NewsSummary({ summary, loading }) {
         <ul className="space-y-2">
           {lines.map((line, i) => (
             <li key={i} className="flex gap-2 text-slate-200 leading-relaxed">
-              <span className="text-blue-400 shrink-0">•</span>
+              <span className="text-violet-400 shrink-0">•</span>
               <span>{line}</span>
             </li>
           ))}
@@ -64,7 +64,7 @@ export function ArticleList({ articles, loading }) {
                 rel="noopener noreferrer"
                 className="block py-3 group"
               >
-                <div className="font-medium text-slate-800 group-hover:text-blue-600 transition-colors leading-snug">
+                <div className="font-medium text-slate-800 group-hover:text-violet-400 transition-colors leading-snug">
                   {a.title}
                 </div>
                 <div className="mt-1 text-xs text-slate-500">

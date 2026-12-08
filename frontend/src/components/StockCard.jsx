@@ -68,7 +68,7 @@ export function StockCard({ stock, onSelect }) {
       </div>
       <div className="mt-6 pt-4 border-t border-slate-100 flex justify-between items-center text-xs text-slate-500">
         <span>AI 수혜 분석</span>
-        <span className="font-medium text-blue-600">상세 보기 →</span>
+        <span className="font-medium text-violet-400">상세 보기 →</span>
       </div>
     </div>
   );

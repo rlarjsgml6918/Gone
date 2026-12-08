@@ -14,8 +14,8 @@ const VOL_H = 36;
 const PAD = { l: 4, r: 44, t: 8, b: 16 };
 
 // 국내 관례: 상승(양봉) 빨강, 하락(음봉) 파랑
-const UP = '#dc2626';
-const DOWN = '#2563eb';
+const UP = 'var(--up)';
+const DOWN = 'var(--down)';
 
 /** 일봉 캔들 + 거래량 (직접 그리는 가벼운 SVG, 차트 라이브러리 없이) */
 function Candles({ candles, market }) {
@@ -38,8 +38,8 @@ function Candles({ candles, market }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`최근 ${n}거래일 일봉 차트. 최고 ${fmt(hi)}, 최저 ${fmt(lo)}`}>
       {[0, 0.5, 1].map((f) => (
         <g key={f}>
-          <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + f * plotH} y2={PAD.t + f * plotH} stroke="#e2e8f0" strokeDasharray="2 3" />
-          <text x={W - PAD.r + 4} y={PAD.t + f * plotH + 3} fontSize="9" fill="#64748b">{fmt(hi - f * span)}</text>
+          <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + f * plotH} y2={PAD.t + f * plotH} stroke="var(--chart-grid)" strokeDasharray="2 3" />
+          <text x={W - PAD.r + 4} y={PAD.t + f * plotH + 3} fontSize="9" fill="var(--chart-text)">{fmt(hi - f * span)}</text>
         </g>
       ))}
       {candles.map((c, i) => {
@@ -55,7 +55,7 @@ function Candles({ candles, market }) {
         );
       })}
       {ticks.map(([i, label]) => (
-        <text key={i} x={PAD.l + i * step} y={H - 3} fontSize="9" fill="#64748b">{label}</text>
+        <text key={i} x={PAD.l + i * step} y={H - 3} fontSize="9" fill="var(--chart-text)">{label}</text>
       ))}
     </svg>
   );
@@ -93,7 +93,7 @@ export function MiniChartPanel({ stock }) {
       <p className="truncate text-base font-bold text-slate-900">{stock.name}</p>
       <p className="mt-0.5 text-sm tabular-nums">
         <span className="font-semibold text-slate-900">{stock.price_text}</span>
-        <span className={`ml-2 font-semibold ${up ? 'text-red-600' : down ? 'text-blue-600' : 'text-slate-600'}`}>
+        <span className={`ml-2 font-semibold ${up ? 'text-up-600' : down ? 'text-down-600' : 'text-slate-600'}`}>
           {stock.change_rate == null ? '' : `${stock.change_rate > 0 ? '+' : ''}${stock.change_rate.toFixed(2)}%`}
         </span>
       </p>

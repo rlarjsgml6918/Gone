@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CircleCheck } from 'lucide-react';
-import { resolveStock } from '../../api';
+import { fetchQuotes, resolveStock } from '../../api';
+import { useSettings } from '../../utils/settings';
 import { formatPrice } from '../../utils/format';
 import { useQuotes } from '../../utils/useQuotes';
 import { addAlert, markAlertsSeen, removeAlert, useAlerts, useWatchlist } from '../../utils/watchlist';
@@ -13,6 +14,7 @@ const when = (ms) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', da
 export function AlertsPage({ draft }) {
   const alerts = useAlerts();
   const watch = useWatchlist();
+  const { alertPct, alertsOn } = useSettings();
   const active = alerts.filter((a) => !a.triggeredAt);
   const fired = alerts.filter((a) => a.triggeredAt).sort((a, b) => b.triggeredAt - a.triggeredAt);
   const { quotes } = useQuotes(active.map((a) => a.ticker));
@@ -45,6 +47,25 @@ export function AlertsPage({ draft }) {
     }
   };
 
+  // 현재가에서 설정한 비율(%)만큼 올랐거나 내린 값을 목표 가격 칸에 채워 줌
+  const fill = async () => {
+    if (!name.trim() || busy) { setMsg({ ok: false, text: '먼저 종목을 입력해 주세요.' }); return; }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const known = watch.find((w) => w.name === name.trim() || w.ticker === name.trim().toUpperCase());
+      const s = known ?? await resolveStock(name.trim());
+      const now = (await fetchQuotes(s.ticker)).quotes?.[s.ticker]?.price;
+      if (now == null) throw new Error('현재가를 확인하지 못했어요.');
+      const v = now * (1 + (dir === 'above' ? 1 : -1) * (alertPct / 100));
+      setPrice(String(s.market === 'US' ? Math.round(v * 100) / 100 : Math.round(v)));
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const ask = async () => setPerm(await Notification.requestPermission());
   const input = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200';
 
@@ -69,16 +90,20 @@ export function AlertsPage({ draft }) {
           <label htmlFor="al-price" className="block text-xs font-semibold text-slate-600">목표 가격</label>
           <input id="al-price" type="number" inputMode="decimal" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className={`mt-1 w-32 tabular-nums ${input}`} />
         </div>
+        <button type="button" onClick={fill} disabled={busy} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+          현재가에서 {alertPct}%
+        </button>
         <button type="submit" disabled={busy} className="cursor-pointer rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-blue-300">
           {busy ? '확인 중…' : '알림 만들기'}
         </button>
       </form>
+      {!alertsOn && <p role="note" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">설정에서 가격 알림 확인이 꺼져 있어요. 알림을 만들어도 도달 여부를 확인하지 않아요.</p>}
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-700'}`}>{msg.text}</p>}
 
       {perm === 'default' && (
         <p className="mt-3 text-sm text-slate-700">
           바탕화면 알림도 받고 싶다면{' '}
-          <button type="button" onClick={ask} className="cursor-pointer font-semibold text-blue-700 underline underline-offset-2">알림 권한 허용하기</button>
+          <button type="button" onClick={ask} className="cursor-pointer font-semibold text-violet-300 underline underline-offset-2">알림 권한 허용하기</button>
         </p>
       )}
       {perm === 'denied' && <p className="mt-3 text-xs text-slate-500">브라우저에서 알림이 막혀 있어요. 이 화면 안의 표시로만 알려 드려요.</p>}

@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { squarify } from '../utils/treemap';
 import { formatChange } from '../utils/format';
 
-// 등락률 → 블록 색 (국내 관례: 상승 빨강, 하락 파랑). 흰 글자와 대비 4.5:1 이상인 색만 사용
+// 등락률 → 블록 색 (설정의 상승·하락 색을 따라감: 기본 상승 빨강, 하락 파랑). 흰 글자와 어울리게 어둡게 섞음
 const BUCKETS = [
-  { max: -2, color: '#1d4ed8', label: '강한 하락' },     // <= -2%  진한 파랑
-  { max: -0.1, color: '#1e3a5f', label: '약한 하락' },   // -2% ~ -0.1%  어두운 남색
+  { max: -2, color: 'color-mix(in srgb, var(--down) 72%, #000)', label: '강한 하락' },     // <= -2%  진한 하락색
+  { max: -0.1, color: 'color-mix(in srgb, var(--down) 36%, #0f172a)', label: '약한 하락' },   // -2% ~ -0.1%  어두운 하락색
   { max: 0.1, color: '#334155', label: '보합' },          // 0% 부근  다크 그레이
-  { max: 2, color: '#7f1d1d', label: '약한 상승' },       // +0.1% ~ +2%  어두운 적갈색
-  { max: Infinity, color: '#dc2626', label: '강한 상승' }, // >= +2%  선명한 빨강
+  { max: 2, color: 'color-mix(in srgb, var(--up) 36%, #0f172a)', label: '약한 상승' },       // +0.1% ~ +2%  어두운 상승색
+  { max: Infinity, color: 'color-mix(in srgb, var(--up) 72%, #000)', label: '강한 상승' }, // >= +2%  진한 상승색
 ];
 
 function bucketOf(rate) {
@@ -22,8 +22,8 @@ function bucketOf(rate) {
 
 function chipTone(rate) {
   if (rate == null) return 'text-slate-600';
-  if (rate >= 0.1) return 'text-red-600';
-  if (rate <= -0.1) return 'text-blue-700';
+  if (rate >= 0.1) return 'text-up-600';
+  if (rate <= -0.1) return 'text-down-700';
   return 'text-slate-600';
 }
 
@@ -110,7 +110,7 @@ export function MarketHeatmap({ heatmap, loading, error, stale }) {
           aria-pressed={selected === null}
           onClick={() => setSelected(null)}
           className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-            selected === null ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+            selected === null ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
           전체
@@ -190,9 +190,9 @@ export function MarketHeatmap({ heatmap, loading, error, stale }) {
               <dt className="text-slate-500">시가총액</dt><dd>{tip.sector.market_cap_text || '—'}</dd>
               <dt className="text-slate-500">상승·보합·하락</dt>
               <dd>
-                <span className="text-red-600">{tip.sector.advancing}</span> ·{' '}
+                <span className="text-up-600">{tip.sector.advancing}</span> ·{' '}
                 <span className="text-slate-600">{tip.sector.unchanged}</span> ·{' '}
-                <span className="text-blue-700">{tip.sector.declining}</span>
+                <span className="text-violet-300">{tip.sector.declining}</span>
               </dd>
             </dl>
             {tip.sector.tickers && <div className="mt-1 text-slate-500" translate="no">{tip.sector.tickers.join(' · ')}</div>}
@@ -213,11 +213,11 @@ export function MarketHeatmap({ heatmap, loading, error, stale }) {
         </div>
         {data && (
           <p className="text-xs text-slate-600 tabular-nums">
-            <span className="text-blue-700 font-semibold">하락 {nf.format(data.declining)}</span>
+            <span className="text-down-700 font-semibold">하락 {nf.format(data.declining)}</span>
             <span className="mx-1.5 text-slate-300" aria-hidden="true">|</span>
             <span className="font-semibold">보합 {nf.format(data.unchanged)}</span>
             <span className="mx-1.5 text-slate-300" aria-hidden="true">|</span>
-            <span className="text-red-600 font-semibold">상승 {nf.format(data.advancing)}</span>
+            <span className="text-up-600 font-semibold">상승 {nf.format(data.advancing)}</span>
             <span className="ml-1.5 text-slate-500">종목 · {data.count_scope}</span>
           </p>
         )}

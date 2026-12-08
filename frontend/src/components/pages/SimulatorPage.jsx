@@ -11,7 +11,7 @@ const won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 const signedWon = (n) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('ko-KR')}원`;
 const signedPct = (n) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`);
 // 국내 관례: 이익·상승 빨강, 손실·하락 파랑
-const tone = (n) => (n > 0 ? 'text-red-600' : n < 0 ? 'text-blue-600' : 'text-slate-700');
+const tone = (n) => (n > 0 ? 'text-up-600' : n < 0 ? 'text-down-600' : 'text-slate-700');
 const native = (n, market) => (market === 'US' ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : won(n));
 
 const STANCE_CLS = {
@@ -21,8 +21,8 @@ const STANCE_CLS = {
   bad: 'border-red-300 bg-red-50 text-red-800',
 };
 const TONE_BADGE = {
-  positive: { label: '호재 표현', cls: 'bg-red-50 text-red-700 border-red-200' },
-  negative: { label: '악재 표현', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  positive: { label: '호재 표현', cls: 'bg-up-50 text-up-700 border-up-200' },
+  negative: { label: '악재 표현', cls: 'bg-down-50 text-down-700 border-down-200' },
 };
 
 // 화면에 들어올 때마다 한 번 '접속'으로 세어, 지난 접속 이후 변화를 받음 (개발 모드의 이중 실행에도 한 번만 호출)
@@ -120,7 +120,7 @@ function OrderPanel({ account, draft, onDone }) {
       <form onSubmit={search} className="mt-3 flex gap-2">
         <label htmlFor="sim-q" className="sr-only">종목 이름 또는 티커</label>
         <input id="sim-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="종목 이름 또는 티커" className={input} />
-        <button type="submit" className="shrink-0 cursor-pointer rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700">찾기</button>
+        <button type="submit" className="shrink-0 cursor-pointer rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700">찾기</button>
       </form>
 
       {!stock ? (
@@ -135,7 +135,7 @@ function OrderPanel({ account, draft, onDone }) {
 
           <div role="group" aria-label="매수 또는 매도" className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
             <button type="button" aria-pressed={side === 'buy'} onClick={() => setSide('buy')}
-                    className={`cursor-pointer rounded-md py-1.5 text-sm font-bold ${side === 'buy' ? 'bg-red-600 text-white' : 'text-slate-600 hover:bg-white'}`}>매수</button>
+                    className={`cursor-pointer rounded-md py-1.5 text-sm font-bold ${side === 'buy' ? 'bg-up-600 text-white' : 'text-slate-600 hover:bg-white'}`}>매수</button>
             <button type="button" aria-pressed={side === 'sell'} disabled={!held} onClick={() => setSide('sell')}
                     className={`rounded-md py-1.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${side === 'sell' ? 'bg-blue-600 text-white' : 'cursor-pointer text-slate-600 hover:bg-white'}`}>
               매도{held ? ` (${held.qty}주 보유)` : ''}
@@ -160,7 +160,7 @@ function OrderPanel({ account, draft, onDone }) {
           </dl>
 
           <button type="button" onClick={submit} disabled={busy || !valid || price == null}
-                  className={`mt-3 w-full cursor-pointer rounded-lg py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${side === 'buy' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                  className={`mt-3 w-full cursor-pointer rounded-lg py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${side === 'buy' ? 'bg-up-600 hover:bg-up-500' : 'bg-down-600 hover:bg-down-700'}`}>
             {busy ? '주문 중…' : `${side === 'buy' ? '가상 매수' : '가상 매도'}하기`}
           </button>
           <p className="mt-1.5 text-[11px] text-slate-500">누르는 순간의 현재가로 체결돼요. 장이 닫혀 있으면 마지막 가격으로 체결돼요.</p>
@@ -202,7 +202,7 @@ function Positions({ v, visit, onSelectStock, onTrade }) {
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-1.5">
                     <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })}
-                            className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{p.name}</button>
+                            className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline">{p.name}</button>
                     <span className="text-[11px] text-slate-500" aria-hidden="true">{p.market === 'US' ? '🇺🇸' : '🇰🇷'}</span>
                   </div>
                   <p className="text-xs tabular-nums text-slate-500">{p.qty.toLocaleString('ko-KR')}주 · 평균 {won(p.avg_cost_krw)}</p>
@@ -268,7 +268,7 @@ function Advice({ tickersKey, onSelectStock, onGoStyles }) {
           <li key={it.ticker} className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <button type="button" onClick={() => onSelectStock({ ticker: it.ticker, name: it.name })}
-                      className="cursor-pointer text-base font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{it.name}</button>
+                      className="cursor-pointer text-base font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline">{it.name}</button>
               <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${STANCE_CLS[it.tone]}`}>{it.label}</span>
               <span className={`text-sm font-semibold tabular-nums ${tone(it.pnl_rate)}`}>내 손익 {signedPct(it.pnl_rate)}</span>
               <span className="text-xs text-slate-500">뉴스 {it.news_counts.total}건 중 호재 {it.news_counts.positive} · 악재 {it.news_counts.negative}</span>
@@ -290,7 +290,7 @@ function Advice({ tickersKey, onSelectStock, onGoStyles }) {
                     {it.news.slice(0, 4).map((n) => (
                       <li key={n.url || n.title}>
                         <a href={n.url} target="_blank" rel="noopener noreferrer" className="group block rounded-lg bg-slate-50 px-2.5 py-1.5 hover:bg-slate-100">
-                          <span className="block text-[13px] font-medium leading-snug text-slate-800 group-hover:text-blue-700">
+                          <span className="block text-[13px] font-medium leading-snug text-slate-800 group-hover:text-violet-300">
                             {TONE_BADGE[n.tone] && <span className={`mr-1.5 rounded border px-1 text-[10px] font-bold ${TONE_BADGE[n.tone].cls}`}>{TONE_BADGE[n.tone].label}</span>}
                             {n.title}<span aria-hidden="true"> ↗</span><span className="sr-only"> (새 탭에서 열기)</span>
                           </span>
@@ -314,7 +314,7 @@ function ExpertView({ it, enabledCount, loading, onGoStyles }) {
   if (enabledCount === 0) {
     return (
       <p className="mt-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600">
-        전문가 시점으로도 보고 싶다면 <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-blue-700 underline">투자 스타일 헬퍼</button>에서 스타일을 켜 보세요.
+        전문가 시점으로도 보고 싶다면 <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-violet-300 underline">투자 스타일 헬퍼</button>에서 스타일을 켜 보세요.
       </p>
     );
   }
@@ -338,7 +338,7 @@ function ExpertView({ it, enabledCount, loading, onGoStyles }) {
         ))}
       </ul>
       <details className="mt-2">
-        <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-blue-700">스타일별 이유와 기준 보기</summary>
+        <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-violet-300">스타일별 이유와 기준 보기</summary>
         <ul className="mt-2 space-y-2">{it.styles.map((s) => <StyleRow key={s.id} s={s} holding />)}</ul>
       </details>
       <p className="mt-1.5 text-[11px] text-slate-500">실제 투자자의 판단이 아니라, 그 투자 방식의 공개된 원칙을 숫자 기준으로 단순화한 참고 자료예요.</p>
@@ -367,7 +367,7 @@ function History({ trades }) {
             {trades.map((t) => (
               <tr key={t.at + t.ticker + t.side}>
                 <td className="hidden px-3 py-2 text-xs tabular-nums text-slate-500 md:table-cell">{t.at.slice(5, 16)}</td>
-                <td className={`px-3 py-2 font-bold ${t.side === 'buy' ? 'text-red-600' : 'text-blue-600'}`}>{t.side === 'buy' ? '매수' : '매도'}</td>
+                <td className={`px-3 py-2 font-bold ${t.side === 'buy' ? 'text-up-600' : 'text-down-600'}`}>{t.side === 'buy' ? '매수' : '매도'}</td>
                 <td className="px-3 py-2 font-semibold text-slate-900">{t.name}<span className="block text-xs font-normal tabular-nums text-slate-500 md:hidden">{t.at.slice(5, 16)} · {t.qty}주 · {native(t.price, t.market)}</span></td>
                 <td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{t.qty}주 · {native(t.price, t.market)}</td>
                 <td className="hidden px-3 py-2 text-right tabular-nums text-slate-600 md:table-cell">{won(t.fee_krw + t.tax_krw)}</td>
@@ -428,7 +428,7 @@ export function SimulatorPage({ draft, onSelectStock, onGoStyles }) {
         {confirmReset ? (
           <div role="alertdialog" aria-label="계좌 초기화 확인" className="flex items-center gap-2 text-sm">
             <span className="text-slate-700">거래 내역이 모두 지워지고 현금 200만원으로 돌아가요.</span>
-            <button type="button" onClick={reset} className="cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700">초기화</button>
+            <button type="button" onClick={reset} className="cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500">초기화</button>
             <button type="button" onClick={() => setConfirmReset(false)} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">취소</button>
           </div>
         ) : (
@@ -437,7 +437,7 @@ export function SimulatorPage({ draft, onSelectStock, onGoStyles }) {
       </PageHeader>
 
       {visit?.since && (
-        <p role="status" className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
+        <p role="status" className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-violet-200">
           마지막으로 본 <b>{visit.since.slice(5)}</b> 이후 총 자산이 <b className={tone(sinceTotal)}>{signedWon(sinceTotal ?? 0)}</b> 달라졌어요.
         </p>
       )}

@@ -84,11 +84,11 @@ export function PriceChart({ series, period, market, baseline, baselineLabel }) 
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} stroke="#f1f5f9" />
+          <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
           <XAxis
             dataKey="time"
             tickFormatter={(t) => tickLabel(t, period)}
-            tick={{ fontSize: 11, fill: '#64748b' }}
+            tick={{ fontSize: 11, fill: 'var(--chart-text)' }}
             axisLine={false}
             tickLine={false}
             minTickGap={40}
@@ -97,7 +97,7 @@ export function PriceChart({ series, period, market, baseline, baselineLabel }) 
             domain={domain}
             ticks={step ? Array.from({ length: Math.round((domain[1] - domain[0]) / step) + 1 }, (_, i) => domain[0] + i * step) : undefined}
             orientation="right"
-            tick={{ fontSize: 11, fill: '#64748b' }}
+            tick={{ fontSize: 11, fill: 'var(--chart-text)' }}
             axisLine={false}
             tickLine={false}
             width={market === 'US' ? 56 : 72}
@@ -106,19 +106,19 @@ export function PriceChart({ series, period, market, baseline, baselineLabel }) 
           {baseline != null && (
             <ReferenceLine
               y={baseline}
-              stroke="#94a3b8"
+              stroke="var(--chart-axis)"
               strokeDasharray="4 4"
               label={{
                 value: `${baselineLabel} ${formatPrice(baseline, market)}`,
                 position: 'insideBottomLeft',
                 fontSize: 11,
-                fill: '#64748b',
+                fill: 'var(--chart-text)',
               }}
             />
           )}
           <Tooltip
             content={<ChartTooltip market={market} baseline={baseline} />}
-            cursor={{ stroke: '#cbd5e1', strokeWidth: 1 }}
+            cursor={{ stroke: 'var(--chart-axis)', strokeWidth: 1 }}
           />
           <Area
             type="monotone"

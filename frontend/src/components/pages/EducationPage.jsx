@@ -66,7 +66,7 @@ function Lesson({ id }) {
       <div className="mt-5 space-y-4">
         {d.sections.map((s, i) => (
           <section key={i} className="rounded-xl border border-slate-200 bg-white p-4">
-            <h4 className="font-bold text-slate-900"><span className="mr-1.5 text-blue-600" aria-hidden="true">{i + 1}</span>{s.title}</h4>
+            <h4 className="font-bold text-slate-900"><span className="mr-1.5 text-violet-400" aria-hidden="true">{i + 1}</span>{s.title}</h4>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{s.body}</p>
             {s.example && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"><b className="text-slate-900">예시 </b>{s.example}</p>}
           </section>

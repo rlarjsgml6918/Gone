@@ -8,7 +8,7 @@ const won = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ko-KR')
 const signedWon = (n) => (n == null ? '—' : `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('ko-KR')}원`);
 const signedPct = (n) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`);
 // 국내 관례: 이익·상승 빨강, 손실·하락 파랑
-const tone = (n) => (n > 0 ? 'text-red-600' : n < 0 ? 'text-blue-600' : 'text-slate-700');
+const tone = (n) => (n > 0 ? 'text-up-600' : n < 0 ? 'text-down-600' : 'text-slate-700');
 
 function Summary({ s }) {
   const card = 'rounded-xl border border-slate-200 bg-white p-4';
@@ -56,7 +56,7 @@ function Holdings({ positions, onSelectStock }) {
             <tr key={p.ticker}>
               <th scope="row" className="px-3 py-2 text-left font-semibold text-slate-900">
                 <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })}
-                        className="cursor-pointer text-left hover:text-blue-700 hover:underline">
+                        className="cursor-pointer text-left hover:text-violet-300 hover:underline">
                   {p.name}<span className="ml-1.5 text-xs font-normal text-slate-500">{p.ticker}</span>
                 </button>
               </th>

@@ -6,8 +6,8 @@ const fmt = (v) => (v == null ? '—' : num2.format(v));
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${num2.format(v)}`);
 
 // 상승 빨강 / 하락 파랑 (국내 관례). 0 부근은 회색
-const LINE = { up: 'bg-red-500', down: 'bg-blue-600', flat: 'bg-slate-300', neutral: 'bg-slate-200' };
-const TEXT = { up: 'text-red-600', down: 'text-blue-700', flat: 'text-slate-600', neutral: 'text-slate-500' };
+const LINE = { up: 'bg-up-500', down: 'bg-down-600', flat: 'bg-slate-300', neutral: 'bg-slate-200' };
+const TEXT = { up: 'text-up-600', down: 'text-down-700', flat: 'text-slate-600', neutral: 'text-slate-500' };
 
 export function ExchangeRateWidget({ rates, loading, stale, updatedAt }) {
   const items = rates?.length ? rates : loading ? Array.from({ length: 6 }, (_, i) => ({ key: `s${i}` })) : [];

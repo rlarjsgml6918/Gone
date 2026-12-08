@@ -23,24 +23,24 @@ export function changeTone(rate) {
 }
 
 export const TONE_BADGE = {
-  up: 'text-red-600 bg-red-50 border-red-200',
-  down: 'text-blue-600 bg-blue-50 border-blue-200',
+  up: 'text-up-600 bg-up-50 border-up-200',
+  down: 'text-down-600 bg-down-50 border-down-200',
   flat: 'text-slate-600 bg-slate-100 border-slate-200',
   neutral: 'text-slate-600 bg-slate-100 border-slate-200',
 };
 
 export const TONE_TEXT = {
-  up: 'text-red-600',
-  down: 'text-blue-600',
+  up: 'text-up-600',
+  down: 'text-down-600',
   flat: 'text-slate-600',
   neutral: 'text-slate-500',
 };
 
 export const TONE_COLOR = {
-  up: '#dc2626',
-  down: '#2563eb',
-  flat: '#64748b',
-  neutral: '#64748b',
+  up: 'var(--up)',
+  down: 'var(--down)',
+  flat: 'var(--chart-text)',
+  neutral: 'var(--chart-text)',
 };
 
 // 이미 가진 종목을 투자 스타일로 볼 때의 표현 ('사볼까?'가 아니라 '이 스타일로 보면 좋은 종목인가?')

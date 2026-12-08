@@ -16,7 +16,7 @@ export function StockStyleCheck({ ticker }) {
   const it = data?.items?.[0];
 
   return (
-    <section aria-labelledby="ssc-title" aria-busy={loading} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section data-adv aria-labelledby="ssc-title" aria-busy={loading} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
       <h3 id="ssc-title" className="text-sm font-bold text-slate-500">투자 스타일로 점검해 보면?</h3>
       {enabled.length === 0 ? (
         <p className="mt-1.5 text-sm text-slate-600">켜져 있는 투자 스타일이 없어요. 더보기 → 투자 스타일 헬퍼에서 하나 이상 켜 보세요.</p>

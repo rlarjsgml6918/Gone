@@ -55,7 +55,7 @@ export function CalendarPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-600">
-          {WEEK.map((w, i) => <div key={w} className={`py-2 ${i === 0 ? 'text-red-600' : i === 6 ? 'text-blue-600' : ''}`}>{w}</div>)}
+          {WEEK.map((w, i) => <div key={w} className={`py-2 ${i === 0 ? 'text-red-600' : i === 6 ? 'text-sky-600' : ''}`}>{w}</div>)}
         </div>
         <div className="grid grid-cols-7">
           {cells.map((d, i) => {
@@ -65,7 +65,7 @@ export function CalendarPage() {
               <div key={i} className={`min-h-20 border-b border-r border-slate-100 p-1.5 ${d ? '' : 'bg-slate-50/60'} ${iso === today ? 'bg-blue-50/60' : ''}`}>
                 {d && (
                   <>
-                    <p className={`text-xs tabular-nums ${iso === today ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 font-bold text-white' : i % 7 === 0 ? 'text-red-600' : i % 7 === 6 ? 'text-blue-600' : 'text-slate-700'}`}>{d}</p>
+                    <p className={`text-xs tabular-nums ${iso === today ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 font-bold text-white' : i % 7 === 0 ? 'text-red-600' : i % 7 === 6 ? 'text-violet-400' : 'text-slate-700'}`}>{d}</p>
                     <ul className="mt-1 space-y-1">
                       {evs.map((e, k) => (
                         <li key={k} title={`${e.name} · ${e.text}`} className={`truncate rounded border px-1 py-0.5 text-[11px] font-semibold ${KIND_CLS[e.kind]}`}>

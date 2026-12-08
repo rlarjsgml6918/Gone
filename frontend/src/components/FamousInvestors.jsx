@@ -8,10 +8,10 @@ const titleCase = (s) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCas
 
 // 매수 계열 빨강 / 매도 계열 파랑 (국내 증권 앱 관례)
 const KIND_STYLE = {
-  new: 'bg-red-50 text-red-700 border-red-200',
-  add: 'bg-red-50 text-red-700 border-red-200',
-  reduce: 'bg-blue-50 text-blue-700 border-blue-200',
-  exit: 'bg-blue-50 text-blue-700 border-blue-200',
+  new: 'bg-up-50 text-up-700 border-up-200',
+  add: 'bg-up-50 text-up-700 border-up-200',
+  reduce: 'bg-blue-50 text-violet-300 border-blue-200',
+  exit: 'bg-blue-50 text-violet-300 border-blue-200',
 };
 
 function Stock({ item, onSelectStock }) {
@@ -22,7 +22,7 @@ function Stock({ item, onSelectStock }) {
         type="button"
         onClick={() => onSelectStock?.({ ticker: item.ticker, name: item.ticker })}
         translate="no"
-        className="font-mono font-bold text-slate-900 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
+        className="font-mono font-bold text-slate-900 hover:text-violet-300 hover:underline underline-offset-2 cursor-pointer"
         aria-label={`${item.ticker} 상세 보기`}
       >
         {item.ticker}
@@ -40,7 +40,7 @@ function InvestorCard({ inv, onSelectStock }) {
           <p className="font-semibold text-slate-900 truncate">{inv.name}</p>
           <p className="text-xs text-slate-500 truncate">{inv.firm}</p>
         </div>
-        <a href={inv.url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-medium text-blue-700 hover:underline">
+        <a href={inv.url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-medium text-violet-300 hover:underline">
           SEC 원문<span className="sr-only"> ({inv.name}, 새 탭)</span> ↗
         </a>
       </div>

@@ -16,7 +16,7 @@ const won = (v) => {
   const s = a >= 1e12 ? `${(a / 1e12).toFixed(1)}조원` : a >= 1e8 ? `${Math.round(a / 1e8).toLocaleString('ko-KR')}억원` : `${Math.round(a / 1e4).toLocaleString('ko-KR')}만원`;
   return `${v < 0 ? '-' : v > 0 ? '+' : ''}${s}`;
 };
-const tone = (v) => (v > 0 ? 'text-red-600' : v < 0 ? 'text-blue-600' : 'text-slate-600');
+const tone = (v) => (v > 0 ? 'text-up-600' : v < 0 ? 'text-down-600' : 'text-slate-600');
 const streakText = (n) => (n === 0 ? '—' : n > 0 ? `${n}일 연속 순매수` : `${-n}일 연속 순매도`);
 const dateText = (d) => (d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : '');
 
@@ -37,7 +37,7 @@ export function InvestorFlow({ onSelectStock }) {
         <div role="group" aria-label="수급 보기" className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
           {VIEWS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}
-                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${view === k ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(25,31,40,0.12)]' : 'text-slate-500 hover:text-slate-900'}`}>{l}</button>
+                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${view === k ? 'bg-slate-300 text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}>{l}</button>
           ))}
         </div>
         {data?.date && <p className="ml-auto text-xs text-slate-500">{dateText(data.date)} 확정 · 거래대금 상위 {data.universe}종목 기준</p>}
@@ -64,7 +64,7 @@ export function InvestorFlow({ onSelectStock }) {
                 <td className="hidden px-3 py-2.5 tabular-nums text-slate-600 sm:table-cell">{i + 1}</td>
                 <td className="px-3 py-2.5">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onSelectStock({ ticker: x.ticker, name: x.name }); }}
-                          className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{x.name}</button>
+                          className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline">{x.name}</button>
                 </td>
                 <td className="hidden px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900 sm:table-cell">{x.price_text}</td>
                 <td className="px-3 py-2.5 text-right"><RateText rate={x.change_rate} /></td>

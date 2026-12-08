@@ -30,7 +30,7 @@ function Chips({ label, options, value, onChange, counts }) {
       <span className="mr-1 w-14 shrink-0 text-xs font-semibold text-slate-500">{label}</span>
       {options.map(([k, l, hint]) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} title={hint}
-                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === k ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
           {l}{counts && <span className={`ml-1 tabular-nums ${value === k ? 'text-white/70' : 'text-slate-500'}`}>{counts[k] ?? 0}</span>}
         </button>
       ))}
@@ -105,7 +105,7 @@ function Result({ id, onSelectStock }) {
       <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">{d.title}</h3>
       <p className="mt-0.5 text-sm text-slate-600">{d.desc}</p>
       <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="적용된 조건">
-        {d.filters.map((f) => <li key={f} className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{f}</li>)}
+        {d.filters.map((f) => <li key={f} className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-violet-300">{f}</li>)}
       </ul>
 
       {/* 나눠 보기: 회사 규모 · 한 주 가격 · 시장 */}
@@ -154,7 +154,7 @@ function Result({ id, onSelectStock }) {
                     <div className="flex items-center gap-1.5">
                       <StarButton item={{ ticker: it.ticker, name: it.name, market: 'KR' }} className="-ml-1.5 !h-7 !w-7 !text-base" />
                       <button type="button" onClick={(e) => { e.stopPropagation(); onSelectStock({ ticker: it.ticker, name: it.name }); }}
-                              className="max-w-[7rem] cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline sm:max-w-none">{it.name}</button>
+                              className="max-w-[7rem] cursor-pointer truncate text-left font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline sm:max-w-none">{it.name}</button>
                       <span className="hidden shrink-0 rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-600 sm:inline">{it.exchange === 'KOSDAQ' ? '코스닥' : '코스피'}</span>
                     </div>
                     <p className="mt-0.5 text-xs tabular-nums text-slate-500 sm:hidden">{Math.round(it.price).toLocaleString('ko-KR')}원 · <RateText rate={it.change_rate} className="text-xs" /></p>
@@ -166,7 +166,7 @@ function Result({ id, onSelectStock }) {
           </table>
           {rows.length > shown && (
             <button type="button" onClick={() => setShown((n) => n + PAGE)}
-                    className="block w-full cursor-pointer border-t border-slate-100 py-3 text-sm font-semibold text-blue-700 hover:bg-slate-50">
+                    className="block w-full cursor-pointer border-t border-slate-100 py-3 text-sm font-semibold text-violet-300 hover:bg-slate-50">
               더 보기 ({shown} / {rows.length})
             </button>
           )}
@@ -205,9 +205,9 @@ export function ScreenerPage({ onSelectStock }) {
               <li key={s.id} className="shrink-0">
                 <button type="button" onClick={() => setCurrent(s.id)} aria-current={current === s.id ? 'true' : undefined}
                         title={`${s.desc}\n· ${s.filters.join('\n· ')}`}
-                        className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${current === s.id ? 'bg-slate-900 text-white' : 'text-slate-800 hover:bg-slate-100'}`}>
+                        className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors ${current === s.id ? 'bg-blue-600 text-white' : 'text-slate-800 hover:bg-slate-100'}`}>
                   {s.title}
-                  {s.popular && <span className={`rounded px-1.5 text-[11px] font-bold ${current === s.id ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700'}`}>추천</span>}
+                  {s.popular && <span className={`rounded px-1.5 text-[11px] font-bold ${current === s.id ? 'bg-white/20 text-white' : 'bg-blue-50 text-violet-300'}`}>추천</span>}
                 </button>
               </li>
             ))}

@@ -34,6 +34,7 @@ export function RankingBoard({ active = true, onSelectStock, priceBand, onPriceB
             key={id}
             ref={(el) => { refs.current[id] = el; }}
             id={`rb-tab-${id}`}
+            data-adv={id === 'live' ? undefined : ''}
             role="tab"
             type="button"
             aria-selected={tab === id}

@@ -62,3 +62,8 @@ export const clearChat = () => chat.set([]);
 const chatUseMine = createStore('gsv.chat.mine', false);
 export const useChatMine = chatUseMine.use;
 export const setChatMine = (v) => chatUseMine.set(Boolean(v));
+
+// 설정 > 데이터 관리: 이 브라우저에 저장된 것을 한 번에 지우기
+export const clearWatchlist = () => watch.set([]);
+export const clearAlerts = () => alerts.set([]);
+export const clearEdu = () => edu.set([]);

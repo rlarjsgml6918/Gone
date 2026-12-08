@@ -9,8 +9,8 @@ const shortDate = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice
 // 매수 빨강 / 매도 파랑 (국내 증권 앱 관례)
 function TradeType({ type, label }) {
   const cls = type === 'P'
-    ? 'bg-red-50 text-red-700 border-red-200'
-    : type?.startsWith('S') ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-100 text-slate-700 border-slate-200';
+    ? 'bg-up-50 text-up-700 border-up-200'
+    : type?.startsWith('S') ? 'bg-blue-50 text-violet-300 border-blue-200' : 'bg-slate-100 text-slate-700 border-slate-200';
   return <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-bold ${cls}`}>{label}</span>;
 }
 
@@ -20,7 +20,7 @@ function TickerButton({ ticker, onSelect, className = '' }) {
       type="button"
       onClick={() => onSelect?.({ ticker, name: ticker })}
       translate="no"
-      className={`font-mono font-bold text-slate-900 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer ${className}`}
+      className={`font-mono font-bold text-slate-900 hover:text-violet-300 hover:underline underline-offset-2 cursor-pointer ${className}`}
       aria-label={`${ticker} 상세 보기`}
     >
       {ticker}
@@ -47,7 +47,7 @@ function FilingCard({ filing, onSelectStock }) {
           href={filing.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 text-xs font-medium text-blue-700 hover:underline"
+          className="shrink-0 text-xs font-medium text-violet-300 hover:underline"
         >
           원문 PDF<span className="sr-only"> ({filing.member}, 새 탭)</span> ↗
         </a>
@@ -177,9 +177,9 @@ export function CongressTradesWidget({ onSelectStock }) {
                   <li key={t.ticker} className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" title={t.members.join(', ')}>
                     <TickerButton ticker={t.ticker} onSelect={onSelectStock} className="text-sm" />
                     <p className="text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
-                      <span className="text-red-700 font-semibold">매수 {t.buys}</span>
+                      <span className="text-up-700 font-semibold">매수 {t.buys}</span>
                       {' · '}
-                      <span className="text-blue-700 font-semibold">매도 {t.sells}</span>
+                      <span className="text-down-700 font-semibold">매도 {t.sells}</span>
                       {' · '}의원 {t.member_count}명
                     </p>
                   </li>

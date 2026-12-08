@@ -2,7 +2,7 @@ import React from 'react';
 
 // bullish: 상승 쪽 신호(빨강 계열, 국내 관례) / watch: 반등 여부를 지켜볼 신호(주황 계열)
 const TONE = {
-  bullish: { cls: 'bg-red-50 text-red-700 border-red-200', mark: '▲' },
+  bullish: { cls: 'bg-up-50 text-up-700 border-up-200', mark: '▲' },
   watch: { cls: 'bg-amber-50 text-amber-800 border-amber-200', mark: '◆' },
 };
 

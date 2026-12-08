@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Calendar, ChevronDown, GraduationCap, Info, LayoutGrid, Landmark, Menu, Newspaper, SlidersHorizontal, Star, TrendingUp, Wallet, Gamepad2, X } from 'lucide-react';
+import { useSettings } from '../utils/settings';
+import { Bell, Calendar, ChevronDown, GraduationCap, Info, LayoutGrid, Landmark, Menu, Newspaper, Settings, SlidersHorizontal, Star, TrendingUp, Wallet, Gamepad2, X } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'market', label: '시장', Icon: TrendingUp },
@@ -10,6 +11,7 @@ const NAV_ITEMS = [
   { id: 'education', label: 'AI 주식교육', Icon: GraduationCap },
   { id: 'alerts', label: '알림', Icon: Bell },
   { id: 'calendar', label: '캘린더', Icon: Calendar },
+  { id: 'settings', label: '설정', Icon: Settings },
 ];
 
 const MORE_ITEMS = [
@@ -19,11 +21,16 @@ const MORE_ITEMS = [
   { id: 'about', label: '이용 안내 · 유의사항', desc: '데이터 출처와 한계', Icon: Info },
 ];
 
+// 간편 화면에서 남기는 메뉴 (설정 > 간편 화면)
+const SIMPLE_IDS = ['market', 'kis', 'watchlist', 'news', 'settings'];
+
 // 폰 하단 탭: 가장 자주 쓰는 네 곳 + '전체'(나머지 메뉴)
 const TAB_IDS = ['market', 'kis', 'watchlist', 'news'];
 
 /** 주요 메뉴 줄 (컴퓨터·태블릿): 글자 중심, 지금 보는 곳은 진하게 */
 export function MainNav({ view, onChange, alertBadge }) {
+  const { simple } = useSettings();
+  const navItems = simple ? NAV_ITEMS.filter((n) => SIMPLE_IDS.includes(n.id)) : NAV_ITEMS;
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ left: 0, top: 0 });
   const moreRef = useRef(null);
@@ -63,7 +70,7 @@ export function MainNav({ view, onChange, alertBadge }) {
 
   return (
     <nav aria-label="주요 메뉴" className="-mx-1 flex items-center overflow-x-auto px-1 [scrollbar-width:none]">
-      {NAV_ITEMS.map((it) => (
+      {navItems.map((it) => (
         <button key={it.id} type="button" onClick={() => onChange(it.id)} aria-current={view === it.id ? 'page' : undefined} className={tab(view === it.id)}>
           {it.label}
           {it.id === 'alerts' && alertBadge > 0 && (
@@ -72,12 +79,12 @@ export function MainNav({ view, onChange, alertBadge }) {
         </button>
       ))}
 
-      <div ref={moreRef} className="relative shrink-0">
+      <div ref={moreRef} className={`relative shrink-0 ${simple ? 'hidden' : ''}`}>
         <button ref={moreBtnRef} type="button" onClick={toggleMore} aria-haspopup="menu" aria-expanded={moreOpen} className={tab(moreActive)}>
           더보기 <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
         </button>
         {moreOpen && (
-          <ul role="menu" style={{ left: menuPos.left, top: menuPos.top }} className="fixed z-[60] w-80 rounded-2xl bg-white p-2 shadow-[0_8px_30px_rgba(25,31,40,0.14)] ring-1 ring-slate-200">
+          <ul role="menu" style={{ left: menuPos.left, top: menuPos.top }} className="fixed z-[60] w-80 rounded-2xl bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,0.5)] ring-1 ring-slate-200">
             {MORE_ITEMS.map((m) => (
               <li key={m.id} role="none">
                 <button
@@ -107,7 +114,7 @@ export function BottomTabBar({ view, onChange, alertBadge, menuOpen, onOpenMenu 
   const inMore = !TAB_IDS.includes(view);
   const btn = (active) =>
     `relative flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 pb-1.5 pt-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
-      active ? 'text-slate-900' : 'text-slate-400'
+      active ? 'text-slate-900' : 'text-slate-500'
     }`;
   return (
     <nav aria-label="하단 메뉴" className="fixed inset-x-0 bottom-0 z-[65] border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
@@ -138,6 +145,8 @@ export function BottomTabBar({ view, onChange, alertBadge, menuOpen, onOpenMenu 
 /** 폰 전체 메뉴: 아래에서 올라오는 시트. 하단 탭바의 '전체'를 누르면 열림 */
 export function MobileMenu({ view, onChange, alertBadge, open, onClose }) {
   const closeRef = useRef(null);
+  const { simple } = useSettings();
+  const navItems = simple ? NAV_ITEMS.filter((n) => SIMPLE_IDS.includes(n.id)) : NAV_ITEMS;
 
   // 열리면 닫기 버튼으로 포커스, Esc로 닫기, 뒤쪽 화면 스크롤 잠금
   useEffect(() => {
@@ -160,9 +169,9 @@ export function MobileMenu({ view, onChange, alertBadge, open, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[70] sm:hidden">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
       <nav role="dialog" aria-modal="true" aria-label="전체 메뉴"
-           className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(25,31,40,0.16)]">
+           className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
         <div className="flex items-center justify-between px-5 pb-1 pt-4">
           <p className="text-lg font-extrabold text-slate-900" translate="no">전체</p>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="메뉴 닫기"
@@ -171,7 +180,7 @@ export function MobileMenu({ view, onChange, alertBadge, open, onClose }) {
           </button>
         </div>
         <ul className="flex-1 overflow-y-auto px-2 pb-3">
-          {NAV_ITEMS.map((it) => (
+          {navItems.map((it) => (
             <li key={it.id}>
               <button type="button" onClick={() => pick(it.id)} aria-current={view === it.id ? 'page' : undefined} className={row(view === it.id)}>
                 <it.Icon size={22} aria-hidden="true" className="shrink-0 text-slate-500" />
@@ -182,8 +191,8 @@ export function MobileMenu({ view, onChange, alertBadge, open, onClose }) {
               </button>
             </li>
           ))}
-          <li role="presentation" className="px-3 pb-1 pt-4 text-xs font-bold text-slate-500">더보기</li>
-          {MORE_ITEMS.map((m) => (
+          {!simple && <li role="presentation" className="px-3 pb-1 pt-4 text-xs font-bold text-slate-500">더보기</li>}
+          {(simple ? [] : MORE_ITEMS).map((m) => (
             <li key={m.id}>
               <button type="button" onClick={() => pick(m.id)} aria-current={view === m.id ? 'page' : undefined} className={row(view === m.id)}>
                 <m.Icon size={22} aria-hidden="true" className="shrink-0 text-slate-500" />

@@ -6,7 +6,7 @@ import { EmptyState } from './PageHeader';
 const won = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ko-KR')}원`);
 const signedWon = (n) => (n == null ? '—' : `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('ko-KR')}원`);
 const signedPct = (n) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`);
-const tone = (n) => (n > 0 ? 'text-red-600' : n < 0 ? 'text-blue-600' : 'text-slate-700');
+const tone = (n) => (n > 0 ? 'text-up-600' : n < 0 ? 'text-down-600' : 'text-slate-700');
 const unit = (market) => (market === 'US' ? '달러' : '원');
 const local = (n, market) => (market === 'US' ? `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : won(n));
 
@@ -76,7 +76,7 @@ function AddForm({ initial, onSaved, onCancel }) {
         <>
           <p className="text-sm font-bold text-slate-900">
             {stock.name} <span className="text-xs font-normal text-slate-500">{stock.ticker} · {stock.market === 'US' ? '미국' : '국내'}</span>
-            {!initial && <button type="button" onClick={() => setStock(null)} className="ml-2 cursor-pointer text-xs font-semibold text-blue-700 underline">다른 종목 고르기</button>}
+            {!initial && <button type="button" onClick={() => setStock(null)} className="ml-2 cursor-pointer text-xs font-semibold text-violet-300 underline">다른 종목 고르기</button>}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
@@ -172,7 +172,7 @@ export function ManualHoldings({ onSelectStock }) {
                 {d.positions.map((p) => (
                   <tr key={p.ticker}>
                     <th scope="row" className="px-3 py-2 text-left font-semibold text-slate-900">
-                      <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })} className="cursor-pointer text-left hover:text-blue-700 hover:underline">
+                      <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })} className="cursor-pointer text-left hover:text-violet-300 hover:underline">
                         {p.name}<span className="ml-1.5 text-xs font-normal text-slate-500">{p.ticker}</span>
                       </button>
                     </th>
@@ -184,12 +184,12 @@ export function ManualHoldings({ onSelectStock }) {
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       {confirmDel === p.ticker ? (
                         <span className="inline-flex items-center gap-1.5">
-                          <button type="button" onClick={() => remove(p.ticker)} className="cursor-pointer rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700">삭제</button>
+                          <button type="button" onClick={() => remove(p.ticker)} className="cursor-pointer rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-500">삭제</button>
                           <button type="button" onClick={() => setConfirmDel(null)} className="cursor-pointer rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700">취소</button>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5">
-                          <button type="button" onClick={() => { setForm({ initial: p }); setConfirmDel(null); }} className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50">수정</button>
+                          <button type="button" onClick={() => { setForm({ initial: p }); setConfirmDel(null); }} className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-violet-300 hover:bg-blue-50">수정</button>
                           <button type="button" onClick={() => setConfirmDel(p.ticker)} aria-label={`${p.name} 삭제`} className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">삭제</button>
                         </span>
                       )}

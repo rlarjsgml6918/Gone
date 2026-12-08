@@ -13,7 +13,7 @@ function RsiMeter({ value }) {
         <span className="text-xs text-slate-500">{zone}</span>
       </div>
       <div
-        className="relative mt-1.5 h-2 rounded-full bg-gradient-to-r from-blue-200 via-slate-200 to-red-200"
+        className="relative mt-1.5 h-2 rounded-full bg-gradient-to-r from-down-200 via-slate-200 to-up-200"
         role="meter"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -76,7 +76,7 @@ export function ChartSignals({ data, rules, market }) {
               <dt className="text-xs text-slate-500 mb-1">20일 이동평균</dt>
               <dd className="tabular-nums">
                 <span className="text-lg font-bold text-slate-900">{formatPrice(data.ma20, market)}</span>
-                <span className={`ml-2 text-xs font-semibold ${data.above_ma20 ? 'text-red-600' : 'text-blue-700'}`}>
+                <span className={`ml-2 text-xs font-semibold ${data.above_ma20 ? 'text-up-600' : 'text-down-700'}`}>
                   종가가 {data.above_ma20 ? '위' : '아래'}
                 </span>
               </dd>

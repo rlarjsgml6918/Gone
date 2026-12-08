@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { fetchMarketOverview } from '../api';
+import { scaleInterval, useSettings } from '../utils/settings';
 import { MarketHeatmap } from './MarketHeatmap';
 import { ExchangeRateWidget } from './ExchangeRateWidget';
 
@@ -8,6 +9,7 @@ const REFRESH_MS = 2 * 60 * 1000; // 2분마다 갱신 (서버 캐시는 4분, �
 /** 메인 화면 대시보드: 증시 섹터 히트맵 + 실시간 환율 */
 export function MarketDashboard() {
   const [state, setState] = useState({ data: null, loading: true, error: null });
+  const { refresh } = useSettings();
 
   useEffect(() => {
     let ctrl = new AbortController();
@@ -23,19 +25,20 @@ export function MarketDashboard() {
         });
     };
     load();
-    const timer = setInterval(() => document.visibilityState === 'visible' && load(), REFRESH_MS);
+    const every = scaleInterval(REFRESH_MS, refresh);   // 설정 > 시세 갱신 속도 (끄기면 반복 없음)
+    const timer = every ? setInterval(() => document.visibilityState === 'visible' && load(), every) : null;
     const onVisible = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       ctrl.abort();
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [refresh]);
 
   const { data, loading, error } = state;
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div data-adv className="space-y-4 sm:space-y-6">
     <section aria-label="시장 현황" className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start">
       <MarketHeatmap
         heatmap={data?.market_heatmap}

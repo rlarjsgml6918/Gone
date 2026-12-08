@@ -18,7 +18,7 @@ export function HotIndustries({ onSelectStock }) {
         <div role="group" aria-label="구분" className="flex gap-1 rounded-lg bg-slate-100 p-1">
           {KINDS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${kind === k ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(25,31,40,0.12)]' : 'text-slate-500 hover:text-slate-900'}`}>{l}</button>
+                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${kind === k ? 'bg-slate-300 text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}>{l}</button>
           ))}
         </div>
         <p className="text-sm text-slate-600">오늘 가장 많이 오른 국내 {kind === 'industry' ? '업종' : '테마'} TOP 20</p>
@@ -33,12 +33,12 @@ export function HotIndustries({ onSelectStock }) {
             <div className="min-w-0">
               <p className="truncate font-bold text-slate-900">{g.name}</p>
               <p className="text-xs tabular-nums text-slate-500">
-                <span className="text-red-600">▲ {g.rise ?? 0}</span> · <span className="text-blue-600">▼ {g.fall ?? 0}</span> · 총 {g.count}종목
+                <span className="text-up-600">▲ {g.rise ?? 0}</span> · <span className="text-down-600">▼ {g.fall ?? 0}</span> · 총 {g.count}종목
               </p>
             </div>
             <div className="flex items-center gap-2">
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                <div className={`h-full rounded-full ${g.change_rate >= 0 ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${Math.max(4, (Math.abs(g.change_rate) / max) * 100)}%` }} />
+                <div className={`h-full rounded-full ${g.change_rate >= 0 ? 'bg-up-500' : 'bg-down-500'}`} style={{ width: `${Math.max(4, (Math.abs(g.change_rate) / max) * 100)}%` }} />
               </div>
               <RateText rate={g.change_rate} className="w-16 text-right text-sm" />
             </div>

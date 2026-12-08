@@ -56,14 +56,14 @@ function Result({ d, market }) {
               <li key={e.date} className="text-sm">
                 <div className="flex items-baseline gap-2">
                   <span className="text-xs text-slate-500 tabular-nums">{e.date}</span>
-                  <span className={`rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ${e.change_pct > 0 ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
+                  <span className={`rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ${e.change_pct > 0 ? 'bg-up-50 text-up-700' : 'bg-down-50 text-down-700'}`}>
                     {e.change_pct > 0 ? '급등' : '급락'} {pct(e.change_pct)}
                   </span>
                 </div>
                 <p className="mt-0.5 text-slate-800">{e.reason || '뉴스에서 이유를 확인하지 못했어요.'}</p>
                 {e.articles?.filter((a) => e.evidence_ids?.includes(a.id)).slice(0, 2).map((a) => (
                   <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"
-                     className="mt-0.5 block truncate text-xs text-blue-700 hover:underline">
+                     className="mt-0.5 block truncate text-xs text-violet-300 hover:underline">
                     {a.title}<span className="sr-only"> (새 탭)</span>
                   </a>
                 ))}
@@ -85,10 +85,10 @@ function Result({ d, market }) {
               {nt.misses.map((m) => (
                 <li key={m.url} className="flex items-baseline gap-2 text-xs">
                   <span className="shrink-0 tabular-nums text-slate-500">{md(m.date)}</span>
-                  <a href={m.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-slate-800 hover:text-blue-700 hover:underline">
+                  <a href={m.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-slate-800 hover:text-violet-300 hover:underline">
                     {m.title}
                   </a>
-                  <span className="shrink-0 font-bold tabular-nums text-blue-700">20일 뒤 {pct(m.return_pct)}</span>
+                  <span className="shrink-0 font-bold tabular-nums text-violet-300">20일 뒤 {pct(m.return_pct)}</span>
                 </li>
               ))}
             </ul>
@@ -109,7 +109,7 @@ function Result({ d, market }) {
             최근 {pr.lookback}일처럼 움직인다면 {pr.horizon}거래일 뒤 가격은 대략{' '}
             <b className="tabular-nums">{formatPrice(pr.low, market)} ~ {formatPrice(pr.high, market)}</b> 사이예요.
           </p>
-          <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-blue-200 via-slate-200 to-red-200" aria-hidden="true">
+          <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-down-200 via-slate-200 to-up-200" aria-hidden="true">
             <span className="absolute -top-1 h-4 w-1.5 -translate-x-1/2 rounded-full bg-slate-900" style={{ left: `${rangePos}%` }} />
           </div>
           <div className="mt-1 flex justify-between text-[11px] text-slate-500 tabular-nums">
@@ -180,7 +180,7 @@ export function StockAnalysis({ stock, market }) {
             최근 1년 급등·급락 이유, '오를 거다' 기사가 실제로 맞았는지, 지금 뉴스, 예상 가격 범위를 한 번에 분석해요.
           </p>
           <button type="button" onClick={run}
-                  className="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 cursor-pointer">
+                  className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer">
             AI 종합 분석 보기
           </button>
           <p className="mt-1 text-[11px] text-slate-500">처음에는 10~30초 걸려요. 결과는 하루 동안 저장돼요.</p>
@@ -197,7 +197,7 @@ export function StockAnalysis({ stock, market }) {
       {state.status === 'error' && (
         <div role="alert" className="mt-2 text-sm text-slate-700">
           분석하지 못했어요. {state.error}
-          <button type="button" onClick={run} className="ml-2 font-semibold text-blue-700 hover:underline cursor-pointer">다시 시도</button>
+          <button type="button" onClick={run} className="ml-2 font-semibold text-violet-300 hover:underline cursor-pointer">다시 시도</button>
         </div>
       )}
       {state.status === 'done' && state.data && <div className="mt-3"><Result d={state.data} market={market} /></div>}

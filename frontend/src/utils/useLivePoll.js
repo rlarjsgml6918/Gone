@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { scaleInterval, useSettings } from './settings';
 
 /**
  * 일정 간격으로 fetcher를 다시 불러오는 훅 (탭이 보일 때만).
@@ -6,7 +7,9 @@ import { useEffect, useRef, useState } from 'react';
  * 갱신에 실패해도 이전 데이터는 그대로 두고 error만 알림.
  * keepPrevious: 키가 바뀌어 새로 불러오는 동안에도 이전 데이터를 계속 보여줌 (loading은 true)
  */
-export function useLivePoll(fetcher, intervalMs, deps, keepPrevious = false) {
+export function useLivePoll(fetcher, baseIntervalMs, deps, keepPrevious = false) {
+  const { refresh } = useSettings();
+  const intervalMs = scaleInterval(baseIntervalMs, refresh);   // 설정 > 시세 갱신 속도에 맞춰 늘리거나 끔
   const key = JSON.stringify(deps);
   const [state, setState] = useState({ key: null, data: null, error: null, at: null });
   const fetchRef = useRef(fetcher);

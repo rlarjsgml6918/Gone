@@ -1,37 +1,101 @@
 @import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 @import "tailwindcss";
 
-/* 토스증권 계열 디자인: 연한 회색 바탕 + 테두리 없는 흰 면 + 파란색 하나. 기존 화면의 색 클래스(slate·blue·red)를 이 값으로 바꿔서 한 번에 적용함 */
+/* 다크 테마: 내 GitHub 프로필의 짙은 남색 바탕 + 연보라 강조. 기존 화면의 색 클래스(slate·blue·sky·red·emerald·amber)를 어두운 값으로 바꿔서 한 번에 적용함.
+   - slate: 50~200은 어두운 면과 테두리, 500~900은 밝은 글자
+   - blue: 연보라 강조색(버튼 배경 500~700, 옅은 배경 50~200). 글자색은 text-violet-*를 씀
+   - sky: 하락·손실 표시 전용 파랑 (강조색과 섞이지 않게 분리)
+   - red: 상승·이익 / emerald·amber: 안내 색 (50~200은 어두운 배경, 600~900은 밝은 글자) */
 @theme {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
 
-  --color-slate-50: #f9fafb;
-  --color-slate-100: #f2f4f6;
-  --color-slate-200: #e9ecef;
-  --color-slate-300: #d1d6db;
-  --color-slate-400: #b0b8c1;
-  --color-slate-500: #6b7684;
-  --color-slate-600: #4e5968;
-  --color-slate-700: #333d4b;
-  --color-slate-800: #212a35;
-  --color-slate-900: #191f28;
+  --color-slate-50: #0f131a;
+  --color-slate-100: #171c25;
+  --color-slate-200: #232a36;
+  --color-slate-300: #333b49;
+  --color-slate-400: #5b6575;
+  --color-slate-500: #8b95a7;
+  --color-slate-600: #a9b2c1;
+  --color-slate-700: #c5ccd8;
+  --color-slate-800: #dde2ea;
+  --color-slate-900: #eef1f6;
 
-  --color-blue-50: #e8f3ff;
-  --color-blue-100: #d4e8ff;
-  --color-blue-200: #a8d0ff;
-  --color-blue-300: #6fb0ff;
-  --color-blue-400: #4593fc;
-  --color-blue-500: #3182f6;
-  --color-blue-600: #2272eb;
-  --color-blue-700: #1b64da;
-  --color-blue-800: #1957c2;
-  --color-blue-900: #194aa6;
+  --color-blue-50: #1b1636;
+  --color-blue-100: #251d4a;
+  --color-blue-200: #3b2e78;
+  --color-blue-300: #6a54c9;
+  --color-blue-400: #9279f2;
+  --color-blue-500: #8b6cf6;
+  --color-blue-600: #7c5cf0;
+  --color-blue-700: #6a47e0;
+  --color-blue-800: #5a3bc4;
+  --color-blue-900: #4a31a3;
 
-  --color-red-50: #ffeeee;
-  --color-red-100: #ffd9dc;
-  --color-red-500: #f04452;
-  --color-red-600: #e42939;
-  --color-red-700: #c91f2d;
+  --color-sky-50: #0f2236;
+  --color-sky-100: #14304d;
+  --color-sky-200: #1d4a75;
+  --color-sky-300: #2f6fb3;
+  --color-sky-400: #4a9bff;
+  --color-sky-500: #3b8cf0;
+  --color-sky-600: #4a9bff;
+  --color-sky-700: #7bb6ff;
+  --color-sky-800: #a5cdff;
+  --color-sky-900: #cfe3ff;
+
+  --color-red-50: #2a1218;
+  --color-red-100: #3a1820;
+  --color-red-200: #5c2430;
+  --color-red-300: #8a3544;
+  --color-red-400: #ff7a85;
+  --color-red-500: #e8404e;
+  --color-red-600: #ff6672;
+  --color-red-700: #ff8a93;
+  --color-red-800: #ffb0b6;
+  --color-red-900: #ffd0d3;
+
+  --color-emerald-50: #0e2a22;
+  --color-emerald-100: #123a2d;
+  --color-emerald-200: #1d5a44;
+  --color-emerald-300: #2c8a67;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+
+  --color-amber-50: #2b2110;
+  --color-amber-100: #3b2d14;
+  --color-amber-200: #5c4719;
+  --color-amber-300: #8a6a22;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f5b81c;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+
+  /* 상승·하락 색 이름: 아래 data-color 값에 따라 어느 팔레트를 가리킬지 바뀜 (기본 국내식) */
+  --color-up-50: var(--color-red-50);
+  --color-up-100: var(--color-red-100);
+  --color-up-200: var(--color-red-200);
+  --color-up-300: var(--color-red-300);
+  --color-up-400: var(--color-red-400);
+  --color-up-500: var(--color-red-500);
+  --color-up-600: var(--color-red-600);
+  --color-up-700: var(--color-red-700);
+  --color-up-800: var(--color-red-800);
+  --color-up-900: var(--color-red-900);
+  --color-down-50: var(--color-sky-50);
+  --color-down-100: var(--color-sky-100);
+  --color-down-200: var(--color-sky-200);
+  --color-down-300: var(--color-sky-300);
+  --color-down-400: var(--color-sky-400);
+  --color-down-500: var(--color-sky-500);
+  --color-down-600: var(--color-sky-600);
+  --color-down-700: var(--color-sky-700);
+  --color-down-800: var(--color-sky-800);
+  --color-down-900: var(--color-sky-900);
 }
 
 @layer base {
@@ -39,10 +103,10 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
-  ::selection { background: #c9e2ff; color: #191f28; }
+  ::selection { background: #4a31a3; color: #eef1f6; }
   :where(button, [role="button"], a, summary) { touch-action: manipulation; }
-  * { scrollbar-color: #d1d6db transparent; scrollbar-width: thin; }
-  input, textarea { caret-color: #3182f6; }
+  * { scrollbar-color: #333b49 transparent; scrollbar-width: thin; }
+  input, textarea { caret-color: #a78bfa; }
   body {
     /* 숫자는 자릿수 폭이 같아야 오르내릴 때 흔들리지 않음 */
     font-feature-settings: "tnum" 1;
@@ -70,10 +134,125 @@
 }
 
 /* 실시간 시세가 바뀐 칸을 잠깐 반짝여 오르내림을 보여줌 (국내 관례: 상승 빨강, 하락 파랑) */
-@keyframes tick-up { from { background-color: rgb(254 202 202); } to { background-color: transparent; } }
-@keyframes tick-down { from { background-color: rgb(191 219 254); } to { background-color: transparent; } }
+@keyframes tick-up { from { background-color: color-mix(in srgb, var(--up) 35%, transparent); } to { background-color: transparent; } }
+@keyframes tick-down { from { background-color: color-mix(in srgb, var(--down) 35%, transparent); } to { background-color: transparent; } }
 .tick-up { animation: tick-up 1s ease-out; }
 .tick-down { animation: tick-down 1s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .tick-up, .tick-down { animation: none; }
 }
+
+
+/* 흰색 면(bg-white)은 어두운 카드 면으로 */
+:root {
+  --page: #0a0d14; --surface: #11151c; --surface-rgb: 17 21 28; color-scheme: dark;
+  --up: var(--color-up-600); --down: var(--color-down-600); --chart-grid: #232a36; --chart-text: #8b95a7; --chart-axis: #5b6575;
+  --text: #eef1f6;
+}
+.bg-white { background-color: var(--surface); }
+.hover\:bg-white:hover { background-color: var(--surface); }
+.bg-white\/95 { background-color: rgb(var(--surface-rgb) / 0.95); }
+.ring-white { --tw-ring-color: var(--surface); }
+.from-white { --tw-gradient-from: var(--surface); }
+body { background-color: var(--page); color: var(--text); }
+
+
+/* 라이트 테마: 같은 색 변수를 밝은 값으로 덮어씀 (설정 > 화면 설정에서 고름. 기본은 다크) */
+html[data-theme="light"] {
+  --page: #f2f4f6; --surface: #ffffff; --surface-rgb: 255 255 255; color-scheme: light;
+  --chart-grid: #eceff2; --chart-text: #6b7684; --chart-axis: #b0b8c1;
+  --text: #191f28;
+
+  --color-slate-50: #f9fafb;
+  --color-slate-100: #f2f4f6;
+  --color-slate-200: #e5e8eb;
+  --color-slate-300: #d1d6db;
+  --color-slate-400: #b0b8c1;
+  --color-slate-500: #6b7684;
+  --color-slate-600: #4e5968;
+  --color-slate-700: #333d4b;
+  --color-slate-800: #212a35;
+  --color-slate-900: #191f28;
+
+  --color-blue-50: #f3efff;
+  --color-blue-100: #e6dcff;
+  --color-blue-200: #cdbdff;
+  --color-blue-300: #a78bfa;
+  --color-blue-400: #9279f2;
+  --color-blue-500: #8b6cf6;
+  --color-blue-600: #7c5cf0;
+  --color-blue-700: #6a47e0;
+  --color-blue-800: #5a3bc4;
+  --color-blue-900: #4a31a3;
+
+  /* 강조 글자색(text-violet-*): 밝은 바탕에서는 진한 보라 */
+  --color-violet-200: #4a31a3;
+  --color-violet-300: #5a3bc4;
+  --color-violet-400: #6a47e0;
+
+  --color-sky-50: #e8f3ff;
+  --color-sky-100: #d4e8ff;
+  --color-sky-200: #a8d0ff;
+  --color-sky-300: #6fb0ff;
+  --color-sky-400: #4593fc;
+  --color-sky-500: #3182f6;
+  --color-sky-600: #2272eb;
+  --color-sky-700: #1b64da;
+  --color-sky-800: #1957c2;
+  --color-sky-900: #194aa6;
+
+  --color-red-50: #ffeeee;
+  --color-red-100: #ffd9dc;
+  --color-red-200: #ffb3b9;
+  --color-red-300: #ff8a93;
+  --color-red-400: #f7606c;
+  --color-red-500: #f04452;
+  --color-red-600: #e42939;
+  --color-red-700: #c91f2d;
+  --color-red-800: #a51a26;
+  --color-red-900: #7f141d;
+
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-amber-900: #78350f;
+}
+html[data-theme="light"] ::selection { background: #e6dcff; color: #191f28; }
+html[data-theme="light"] * { scrollbar-color: #d1d6db transparent; }
+
+
+/* 상승·하락 색 전환 (설정 > 색상). kr: 상승 빨강·하락 파랑 / us: 상승 초록·하락 빨강 / cb: 색약 보조(상승 주황·하락 파랑) */
+html[data-color="us"] {
+  --color-up-50: var(--color-emerald-50); --color-up-100: var(--color-emerald-100); --color-up-200: var(--color-emerald-200); --color-up-300: var(--color-emerald-300); --color-up-400: var(--color-emerald-400);
+  --color-up-500: var(--color-emerald-500); --color-up-600: var(--color-emerald-600); --color-up-700: var(--color-emerald-700); --color-up-800: var(--color-emerald-800); --color-up-900: var(--color-emerald-900);
+  --color-down-50: var(--color-red-50); --color-down-100: var(--color-red-100); --color-down-200: var(--color-red-200); --color-down-300: var(--color-red-300); --color-down-400: var(--color-red-400);
+  --color-down-500: var(--color-red-500); --color-down-600: var(--color-red-600); --color-down-700: var(--color-red-700); --color-down-800: var(--color-red-800); --color-down-900: var(--color-red-900);
+}
+html[data-color="cb"] {
+  --color-up-50: var(--color-amber-50); --color-up-100: var(--color-amber-100); --color-up-200: var(--color-amber-200); --color-up-300: var(--color-amber-300); --color-up-400: var(--color-amber-400);
+  --color-up-500: var(--color-amber-500); --color-up-600: var(--color-amber-600); --color-up-700: var(--color-amber-700); --color-up-800: var(--color-amber-800); --color-up-900: var(--color-amber-900);
+}
+
+/* 글자 크기 (설정 > 글자 크기). rem 기준 화면이 함께 커짐 */
+html[data-font="large"] { font-size: 112.5%; }
+html[data-font="xlarge"] { font-size: 125%; }
+/* 간편 화면은 글자를 적어도 '크게'로, 어려운 정보(data-adv)는 숨김 */
+html[data-simple="on"][data-font="normal"] { font-size: 112.5%; }
+html[data-simple="on"] [data-adv] { display: none !important; }

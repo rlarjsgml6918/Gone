@@ -57,13 +57,13 @@ export function StylesPage({ onGoWatchlist }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-lg font-bold text-slate-900">{s.name}</h3>
-                  <p className="text-sm font-semibold text-blue-700">{s.tagline}</p>
+                  <p className="text-sm font-semibold text-violet-300">{s.tagline}</p>
                 </div>
                 <Switch checked={on} onChange={() => toggleStyle(s.id)} label={`${s.name} ${on ? '끄기' : '켜기'}`} />
               </div>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">{s.philosophy}</p>
               <details className="mt-2">
-                <summary className="cursor-pointer text-sm font-semibold text-slate-700 hover:text-blue-700">이 스타일이 보는 기준 {s.criteria.length}가지</summary>
+                <summary className="cursor-pointer text-sm font-semibold text-slate-700 hover:text-violet-300">이 스타일이 보는 기준 {s.criteria.length}가지</summary>
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-slate-700">{s.criteria.map((c) => <li key={c}>{c}</li>)}</ul>
               </details>
               <p className="mt-2 text-xs text-slate-500">참고한 아이디어: {s.reference}</p>
@@ -74,7 +74,7 @@ export function StylesPage({ onGoWatchlist }) {
 
       <p className="mt-5 text-sm text-slate-700" role="status">
         지금 <b className="text-slate-900">{enabled.length}개</b> 켜져 있어요. 켜 둔 스타일은 <b>내 관심목록</b>의 &lsquo;지금 어떻게 할까?&rsquo;에 반영돼요.
-        <button type="button" onClick={onGoWatchlist} className="ml-2 cursor-pointer font-semibold text-blue-700 underline underline-offset-2">내 관심목록 보러 가기</button>
+        <button type="button" onClick={onGoWatchlist} className="ml-2 cursor-pointer font-semibold text-violet-300 underline underline-offset-2">내 관심목록 보러 가기</button>
       </p>
     </section>
   );

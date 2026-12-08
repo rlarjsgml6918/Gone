@@ -1,9 +1,20 @@
-// 백엔드 주소: frontend/.env 에 VITE_API_URL=... 로 바꿀 수 있음 (없으면 로컬 개발 서버)
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+// 백엔드 주소: 개발 중에는 로컬 서버(127.0.0.1:8000), 빌드해서 서버가 함께 내려줄 때는 지금 접속한 주소(폰에서도 그대로 동작).
+// frontend/.env 에 VITE_API_URL=... 로 바꿀 수도 있음
+export const API_BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '');
+
+/** 서버가 '로그인이 필요해요(401)'라고 하면 화면 전체에 알려서 로그인 화면을 띄우게 함 */
+export const AUTH_REQUIRED_EVENT = 'gsv-auth-required';
+export function authGuard(res) {
+  if (res.status === 401) {
+    window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+    throw new Error('로그인이 필요해요.');
+  }
+  return res;
+}
 
 async function getJson(path, params, signal) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
-  const res = await fetch(`${API_BASE_URL}${path}?${qs}`, { signal });
+  const res = authGuard(await fetch(`${API_BASE_URL}${path}?${qs}`, { signal, credentials: 'include' }));
   const text = await res.text();
   let data;
   try {
@@ -116,9 +127,9 @@ export function fetchScreenPicks(id, { size, exchange, band, styles }, signal) {
 }
 
 async function postJson(path, body, signal) {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
-  });
+  const res = authGuard(await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal, credentials: 'include',
+  }));
   const text = await res.text();
   let data;
   try {
@@ -156,7 +167,7 @@ export function saveManualHolding({ ticker, name, qty, avgPrice }) {
 }
 
 export async function deleteManualHolding(ticker) {
-  const res = await fetch(`${API_BASE_URL}/api/manual/holdings/${encodeURIComponent(ticker)}`, { method: 'DELETE' });
+  const res = authGuard(await fetch(`${API_BASE_URL}/api/manual/holdings/${encodeURIComponent(ticker)}`, { method: 'DELETE', credentials: 'include' }));
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error || data.detail) throw new Error(data.error || '삭제하지 못했어요.');
   return data;
@@ -214,4 +225,25 @@ export function fetchCandles(ticker, period, signal) {
 /** 지금 가격과 전일 대비 등락률 (서버 3초 캐시) */
 export function fetchLiveQuote(ticker, signal) {
   return getJson('/api/quote/live', { ticker }, signal);
+}
+
+/** 접속 보안: 이 PC에서 직접 쓰면 로그인이 필요 없고(required=false), 폰 등에서는 비밀번호 로그인이 필요 */
+export async function fetchAuthStatus(signal) {
+  const res = await fetch(`${API_BASE_URL}/api/auth/status`, { signal, credentials: 'include' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || '서버에 연결하지 못했어요.'), { code: data.code });
+  return data;
+}
+
+export async function loginWithPassword(password) {
+  const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }), credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || '로그인하지 못했어요.'), { code: data.code });
+  return data;
+}
+
+export async function logout() {
+  await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include' });
 }

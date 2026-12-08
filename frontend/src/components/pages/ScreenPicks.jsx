@@ -23,7 +23,7 @@ function PickCard({ pick, rank, onSelectStock }) {
         <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white" aria-hidden="true">{rank}</span>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => onSelectStock({ ticker: pick.ticker, name: pick.name })}
-                  className="block max-w-full cursor-pointer truncate text-left text-base font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">
+                  className="block max-w-full cursor-pointer truncate text-left text-base font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline">
             {pick.name}
           </button>
           <p className="text-xs tabular-nums text-slate-500">

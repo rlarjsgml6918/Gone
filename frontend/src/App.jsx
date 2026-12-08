@@ -20,10 +20,12 @@ import { CalendarPage } from './components/pages/CalendarPage';
 import { AboutPage, InsidersPage } from './components/pages/MorePages';
 import { StylesPage } from './components/pages/StylesPage';
 import { KisPage } from './components/pages/KisPage';
+import { SettingsPage } from './components/pages/SettingsPage';
 import { PRICE_BANDS, inBand } from './utils/priceBand';
 import { useAlertWatcher } from './utils/useAlertWatcher';
-import { useAlerts } from './utils/watchlist';
-import { API_BASE_URL } from './api';
+import { clearChat, useAlerts } from './utils/watchlist';
+import { getSettings } from './utils/settings';
+import { API_BASE_URL, authGuard } from './api';
 
 // 상세 모달(차트 라이브러리 포함)은 카드를 처음 눌렀을 때만 불러와서 첫 화면을 가볍게 유지
 const StockDetailModal = lazy(() =>
@@ -32,11 +34,14 @@ const StockDetailModal = lazy(() =>
 
 export function App() {
   // view: market(시장) | watchlist | news | education | alerts | calendar | insiders · about(더보기) | search(키워드 분석 결과)
-  const [view, setView] = useState('market');
+  const [view, setView] = useState(() => getSettings().startView);   // 설정 > 처음 보는 화면
   const [chatOpen, setChatOpen] = useState(false);       // AI 주식 헬퍼 챗봇 패널
   const [menuOpen, setMenuOpen] = useState(false);       // 폰 전체 메뉴 시트
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const closeChat = useCallback(() => setChatOpen(false), []);
+  const closeChat = useCallback(() => {
+    setChatOpen(false);
+    if (!getSettings().chatSave) clearChat();   // 설정 > AI 헬퍼 > 대화 저장을 껐다면 닫을 때 지움
+  }, []);
   const [simDraft, setSimDraft] = useState(null);       // 상세 화면에서 '가상 매수'를 눌렀을 때 주문 창에 미리 채울 종목
   const [alertDraft, setAlertDraft] = useState(null);   // 관심목록에서 '알림'을 눌렀을 때 알림 화면에 미리 채울 종목
   const [keyword, setKeyword] = useState('');
@@ -109,7 +114,7 @@ export function App() {
       if (priceBand.min != null) params.set('min_price', priceBand.min);
       if (priceBand.max != null) params.set('max_price', priceBand.max);
       setSearchedBand(priceBand);
-      const response = await fetch(`${API_BASE_URL}/api/analyze?${params}`);
+      const response = authGuard(await fetch(`${API_BASE_URL}/api/analyze?${params}`, { credentials: 'include' }));
       const responseText = await response.text();
       if (myId !== searchId.current) return; // 그 사이 다른 화면으로 이동했거나 새 검색을 시작함
 
@@ -158,7 +163,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0">
+    <div className="min-h-screen flex flex-col text-slate-900 font-sans pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         {/* 맨 위 줄: 현재 시각과 한국·미국 장 상태 (왼쪽 상단) */}
         <div className="border-b border-slate-100">
@@ -239,7 +244,7 @@ export function App() {
               <>
                 <TrendSummary summary={trendSummary} />
                 {priceBand.key !== searchedBand.key && (
-                  <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
+                  <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-violet-200">
                     <span>가격대를 <b>{priceBand.label}</b>(으)로 바꿨어요. 지금은 기존 결과에서 이 가격대만 보여주고 있어요.</span>
                     <button type="button" onClick={handleSearch}
                             className="rounded-lg bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-700 cursor-pointer">
@@ -270,6 +275,7 @@ export function App() {
         {view === 'about' && <AboutPage />}
         {view === 'styles' && <StylesPage onGoWatchlist={() => go('watchlist')} />}
         {view === 'kis' && <KisPage onSelectStock={setSelectedStock} />}
+        {view === 'settings' && <SettingsPage />}
       </main>
 
       {/* AI 주식 헬퍼: 답에 나온 종목을 누르면 상세 화면이 챗봇 위에 열림 (상세 모달이 더 높은 층) */}
@@ -281,7 +287,7 @@ export function App() {
       {selectedStock && (
         <Suspense
           fallback={
-            <div role="status" className="fixed inset-0 z-[100] bg-slate-900/40 flex items-center justify-center">
+            <div role="status" className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center">
               <span className="rounded-xl bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-lg">상세 정보를 여는 중…</span>
             </div>
           }

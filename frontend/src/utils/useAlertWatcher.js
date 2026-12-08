@@ -1,13 +1,16 @@
 import { useEffect } from 'react';
 import { fetchQuotes } from '../api';
 import { getAlerts, setAlerts } from './watchlist';
+import { useSettings } from './settings';
 
 const CHECK_MS = 60 * 1000;
 
 /** 가격 알림 감시: 앱이 열려 있고 탭이 보일 때 1분마다 현재가를 확인해 조건이 맞으면 알림을 '발생'으로 바꿈.
  *  브라우저 알림 권한이 있으면 바탕화면 알림도 띄움. (브라우저를 닫아 두면 확인하지 못함) */
 export function useAlertWatcher() {
+  const { alertsOn } = useSettings();   // 설정 > 알림 > 가격 알림 확인
   useEffect(() => {
+    if (!alertsOn) return undefined;
     let stopped = false;
     const check = async () => {
       const pending = getAlerts().filter((a) => !a.triggeredAt);
@@ -48,5 +51,5 @@ export function useAlertWatcher() {
       clearInterval(t);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [alertsOn]);
 }

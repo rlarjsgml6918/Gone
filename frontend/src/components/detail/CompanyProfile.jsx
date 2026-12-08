@@ -39,7 +39,7 @@ export function CompanyProfile({ ticker }) {
                 </ul>
               )}
               <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-                      className="mt-1.5 cursor-pointer text-sm font-semibold text-blue-700 hover:underline">
+                      className="mt-1.5 cursor-pointer text-sm font-semibold text-violet-300 hover:underline">
                 {open ? '접기' : '더 보기'}
               </button>
             </>

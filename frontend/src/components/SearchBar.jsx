@@ -178,7 +178,7 @@ export function SearchBar({ keyword, setKeyword, onSearch, isLoading, onPickStoc
             >
               {o.kind === 'ai' ? (
                 <>
-                  <Sparkles size={18} aria-hidden="true" className="shrink-0 text-blue-500" />
+                  <Sparkles size={18} aria-hidden="true" className="shrink-0 text-violet-400" />
                   <span className="min-w-0 text-sm text-slate-800">
                     <b className="break-all">&lsquo;{q}&rsquo;</b> 키워드로 <b>AI 분석</b>하기
                     <span className="block text-xs text-slate-500">관련 테마와 수혜주를 AI가 정리해요</span>

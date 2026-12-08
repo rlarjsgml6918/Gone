@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { niceTicks, priceText, volumeText, xTicks } from '../../utils/liveChart';
 
-const UP = '#dc2626';     // 양봉(오름): 빨강 — 국내 증권 앱 관례
-const DOWN = '#2563eb';   // 음봉(내림): 파랑
+const UP = 'var(--up)';     // 양봉(오름): 빨강 — 국내 증권 앱 관례
+const DOWN = 'var(--down)';   // 음봉(내림): 파랑
 const PRICE_H = 260;
 const VOL_H = 64;
 const GAP = 10;
@@ -74,8 +74,8 @@ export function CandleChart({ candles, period, market, liveDir = null, liveKey =
         {/* 가격 눈금선과 오른쪽 가격 */}
         {geo.ticks.map((v) => (
           <g key={v}>
-            <line x1={0} x2={plotW} y1={y(v)} y2={y(v)} stroke="#e2e8f0" strokeDasharray="3 4" />
-            <text x={plotW + 6} y={y(v) + 4} fontSize="11" fill="#64748b">{priceText(v, market)}</text>
+            <line x1={0} x2={plotW} y1={y(v)} y2={y(v)} stroke="var(--chart-grid)" strokeDasharray="3 4" />
+            <text x={plotW + 6} y={y(v) + 4} fontSize="11" fill="var(--chart-text)">{priceText(v, market)}</text>
           </g>
         ))}
 
@@ -105,15 +105,15 @@ export function CandleChart({ candles, period, market, liveDir = null, liveKey =
           const h = (c.v / geo.vMax) * VOL_H;
           return <rect key={`v-${c.t}`} x={x(i) - bw / 2} y={volTop + VOL_H - h} width={bw} height={h} fill={c.c >= c.o ? UP : DOWN} opacity="0.35" />;
         })}
-        <text x={plotW + 6} y={volTop + 10} fontSize="10" fill="#94a3b8">거래량</text>
+        <text x={plotW + 6} y={volTop + 10} fontSize="10" fill="var(--chart-axis)">거래량</text>
 
         {/* 가로축(날짜·시각) */}
         {geo.xt.map((t) => (
-          <text key={`${t.i}-${t.label}`} x={Math.min(x(t.i), plotW - 14)} y={H - 6} fontSize="11" fill="#64748b" textAnchor="middle">{t.label}</text>
+          <text key={`${t.i}-${t.label}`} x={Math.min(x(t.i), plotW - 14)} y={H - 6} fontSize="11" fill="var(--chart-text)" textAnchor="middle">{t.label}</text>
         ))}
 
         {/* 마우스를 올린 봉의 세로선 */}
-        {hc && <line x1={x(hover)} x2={x(hover)} y1={PAD_T} y2={volTop + VOL_H} stroke="#94a3b8" strokeWidth="1" />}
+        {hc && <line x1={x(hover)} x2={x(hover)} y1={PAD_T} y2={volTop + VOL_H} stroke="var(--chart-axis)" strokeWidth="1" />}
 
         {/* 마우스·터치를 받는 투명한 판 */}
         <rect x={0} y={0} width={plotW} height={volTop + VOL_H} fill="transparent"
@@ -125,11 +125,11 @@ export function CandleChart({ candles, period, market, liveDir = null, liveKey =
           <p className="font-bold text-slate-900">{hc.t}</p>
           <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 tabular-nums">
             <dt className="text-slate-500">시가</dt><dd className="text-right">{priceText(hc.o, market)}</dd>
-            <dt className="text-slate-500">고가</dt><dd className="text-right text-red-600">{priceText(hc.h, market)}</dd>
-            <dt className="text-slate-500">저가</dt><dd className="text-right text-blue-600">{priceText(hc.l, market)}</dd>
-            <dt className="text-slate-500">종가</dt><dd className={`text-right font-bold ${hc.c >= hp ? 'text-red-600' : 'text-blue-600'}`}>{priceText(hc.c, market)}</dd>
+            <dt className="text-slate-500">고가</dt><dd className="text-right text-up-600">{priceText(hc.h, market)}</dd>
+            <dt className="text-slate-500">저가</dt><dd className="text-right text-violet-400">{priceText(hc.l, market)}</dd>
+            <dt className="text-slate-500">종가</dt><dd className={`text-right font-bold ${hc.c >= hp ? 'text-up-600' : 'text-down-600'}`}>{priceText(hc.c, market)}</dd>
             <dt className="text-slate-500">전봉 대비</dt>
-            <dd className={`text-right ${hc.c >= hp ? 'text-red-600' : 'text-blue-600'}`}>{hp ? `${hc.c >= hp ? '+' : ''}${(((hc.c - hp) / hp) * 100).toFixed(2)}%` : '—'}</dd>
+            <dd className={`text-right ${hc.c >= hp ? 'text-up-600' : 'text-down-600'}`}>{hp ? `${hc.c >= hp ? '+' : ''}${(((hc.c - hp) / hp) * 100).toFixed(2)}%` : '—'}</dd>
             <dt className="text-slate-500">거래량</dt><dd className="text-right">{volumeText(hc.v)}</dd>
           </dl>
         </div>

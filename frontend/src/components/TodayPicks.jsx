@@ -22,14 +22,14 @@ function PickCard({ pick, onSelectStock }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {pick.theme && (
-            <span className="inline-block mb-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+            <span className="inline-block mb-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
               {pick.theme}
             </span>
           )}
           <button
             type="button"
             onClick={() => onSelectStock?.({ ticker: pick.ticker, name: pick.display_name })}
-            className="block max-w-full truncate text-left text-lg font-bold text-slate-900 hover:text-blue-700 hover:underline underline-offset-2 cursor-pointer"
+            className="block max-w-full truncate text-left text-lg font-bold text-slate-900 hover:text-violet-300 hover:underline underline-offset-2 cursor-pointer"
           >
             {pick.display_name}
           </button>
@@ -83,7 +83,7 @@ function PickCard({ pick, onSelectStock }) {
               {pick.evidence.map((ev, i) => (
                 <li key={i} className="text-sm">
                   <p className="text-slate-800 leading-relaxed">
-                    <span className="mr-1 font-bold text-red-600" aria-hidden="true">▲</span>
+                    <span className="mr-1 font-bold text-up-600" aria-hidden="true">▲</span>
                     {ev.why}
                   </p>
                   <ul className="mt-1.5 space-y-1">
@@ -95,7 +95,7 @@ function PickCard({ pick, onSelectStock }) {
                           rel="noopener noreferrer"
                           className="group block rounded-lg bg-slate-50 px-2.5 py-1.5 hover:bg-slate-100"
                         >
-                          <span className="block text-[13px] font-medium text-slate-800 group-hover:text-blue-700 leading-snug">
+                          <span className="block text-[13px] font-medium text-slate-800 group-hover:text-violet-300 leading-snug">
                             {a.title} <span aria-hidden="true">↗</span>
                             <span className="sr-only"> (새 탭에서 기사 열기)</span>
                           </span>
@@ -118,7 +118,7 @@ function PickCard({ pick, onSelectStock }) {
           <button
             type="button"
             onClick={() => onSelectStock?.({ ticker: pick.ticker, name: pick.display_name })}
-            className="text-sm font-semibold text-blue-700 hover:underline cursor-pointer"
+            className="text-sm font-semibold text-violet-300 hover:underline cursor-pointer"
           >
             차트·지표 상세 보기 →
           </button>

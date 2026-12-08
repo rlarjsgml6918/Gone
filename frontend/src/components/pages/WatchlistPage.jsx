@@ -67,7 +67,7 @@ export function WatchlistPage({ onSelectStock, onAlert, onGoStyles }) {
                   <tr key={w.ticker} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => onSelectStock({ ticker: w.ticker, name: w.name })}
-                              className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{w.name}</button>
+                              className="cursor-pointer text-left font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline">{w.name}</button>
                       <span className="ml-2 font-mono text-xs text-slate-500" translate="no">{w.ticker}</span>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">{qt ? formatPrice(qt.price, w.market) : '…'}</td>

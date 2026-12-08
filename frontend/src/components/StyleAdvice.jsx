@@ -30,7 +30,7 @@ export function StyleRow({ s, holding = false }) {
       </div>
       <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{holding ? HOLDING_ACTION[s.verdict] : s.action}</p>
       <details className="mt-1.5">
-        <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-blue-700">기준별 결과 보기</summary>
+        <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-violet-300">기준별 결과 보기</summary>
         <ul className="mt-1 space-y-0.5 text-sm">
           {s.checks.map((c) => {
             const [icon, cls, word] = MARK[String(c.ok)];
@@ -61,10 +61,10 @@ export function StyleAdvice({ list, onSelectStock, onGoStyles }) {
   const byTicker = Object.fromEntries((data?.items ?? []).map((it) => [it.ticker, it]));
 
   return (
-    <section aria-labelledby="sa-title" className="mt-8">
+    <section data-adv aria-labelledby="sa-title" className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="sa-title" className="text-lg font-bold text-slate-900">지금 어떻게 할까? <span className="text-sm font-normal text-slate-500">투자 스타일별 점검</span></h3>
-        <button type="button" onClick={onGoStyles} className="cursor-pointer text-sm font-semibold text-blue-700 underline underline-offset-2">스타일 켜고 끄기</button>
+        <button type="button" onClick={onGoStyles} className="cursor-pointer text-sm font-semibold text-violet-300 underline underline-offset-2">스타일 켜고 끄기</button>
       </div>
       <p className="mt-1 text-xs text-slate-500">
         켜 둔 스타일의 기준에 관심 종목이 얼마나 맞는지 숫자로 점검한 참고 자료예요. 실제 투자자의 판단이 아니고, 사고팔라는 권유도 아니에요.
@@ -72,7 +72,7 @@ export function StyleAdvice({ list, onSelectStock, onGoStyles }) {
 
       {enabled.length === 0 && (
         <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-600">
-          켜져 있는 투자 스타일이 없어요. <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-blue-700 underline">투자 스타일 헬퍼</button>에서 하나 이상 켜 보세요.
+          켜져 있는 투자 스타일이 없어요. <button type="button" onClick={onGoStyles} className="cursor-pointer font-semibold text-violet-300 underline">투자 스타일 헬퍼</button>에서 하나 이상 켜 보세요.
         </p>
       )}
       {enabled.length > 0 && error && !loading && <p role="alert" className="mt-3 text-sm text-slate-600">{error}</p>}
@@ -92,7 +92,7 @@ export function StyleAdvice({ list, onSelectStock, onGoStyles }) {
               <li key={w.ticker} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <button type="button" onClick={() => onSelectStock({ ticker: w.ticker, name: w.name })}
-                          className="cursor-pointer text-base font-bold text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline">{w.name}</button>
+                          className="cursor-pointer text-base font-bold text-slate-900 underline-offset-2 hover:text-violet-300 hover:underline">{w.name}</button>
                   <span className="text-sm font-semibold tabular-nums text-slate-800">{formatPrice(m.price, w.market)}</span>
                   <span className={`text-xs font-semibold tabular-nums ${TONE_TEXT[changeTone(m.change_rate)]}`}>{formatChange(m.change_rate)}</span>
                   <span className="text-xs text-slate-500 tabular-nums">

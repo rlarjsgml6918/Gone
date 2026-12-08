@@ -141,7 +141,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-start justify-center p-0 sm:p-6"
+      className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-start justify-center p-0 sm:p-6"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -175,7 +175,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
               <button
                 type="button"
                 onClick={() => onTrade({ ticker: m.ticker, name: koName, market: m.market })}
-                className="shrink-0 cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-red-700"
+                className="shrink-0 cursor-pointer rounded-lg bg-up-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-up-500"
               >
                 가상 매수
               </button>
@@ -285,7 +285,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
                       />
                     ) : candleRes.error && !candleRes.loading ? (
                       <div role="alert" className="flex h-72 items-center justify-center rounded-xl bg-slate-50 px-4 text-center text-sm text-slate-600">
-                        캔들 데이터를 불러오지 못했어요. <button type="button" onClick={() => setChartType('line')} className="ml-1 cursor-pointer font-semibold text-blue-700 underline">라인 차트로 보기</button>
+                        캔들 데이터를 불러오지 못했어요. <button type="button" onClick={() => setChartType('line')} className="ml-1 cursor-pointer font-semibold text-violet-300 underline">라인 차트로 보기</button>
                       </div>
                     ) : (
                       <SkeletonBlock className="h-72" />
@@ -307,12 +307,13 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
               <div className="mt-5">
                 {m ? <KeyStats stats={m.stats} market={m.market} /> : <SkeletonBlock className="h-36" />}
               </div>
-              {m && <ChartSignals data={m.chart_signals} rules={m.signal_rules} market={m.market} />}
+              {m && <div data-adv><ChartSignals data={m.chart_signals} rules={m.signal_rules} market={m.market} /></div>}
           </section>
 
           {/* 관련 종목: 데스크톱은 오른쪽 열 전체, 모바일은 차트 바로 아래 */}
           <aside
             aria-label="관련 종목"
+            data-adv
             aria-busy={insightsLoading}
             className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-28 self-start"
           >
@@ -321,7 +322,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
 
           <div aria-busy={insightsLoading} className="min-w-0 lg:col-start-1 space-y-4 sm:space-y-6">
             {/* 버튼을 눌렀을 때만 분석 (종목이 바뀌면 key로 초기화) */}
-            <StockAnalysis key={currentKey} stock={current} market={m?.market} />
+            <div data-adv><StockAnalysis key={currentKey} stock={current} market={m?.market} /></div>
             {insights.error && insights.key === currentKey ? (
               <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 text-red-700 text-sm p-4">
                 뉴스를 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요. ({insights.error})

@@ -3,8 +3,8 @@ import { fetchNews } from '../../api';
 import { PageHeader } from './PageHeader';
 
 const TONE = {
-  positive: { label: '호재 표현', cls: 'bg-red-50 text-red-700 border-red-200' },
-  negative: { label: '악재 표현', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  positive: { label: '호재 표현', cls: 'bg-up-50 text-up-700 border-up-200' },
+  negative: { label: '악재 표현', cls: 'bg-down-50 text-down-700 border-down-200' },
 };
 const FILTERS = [['all', '전체'], ['positive', '호재 표현'], ['negative', '악재 표현']];
 
@@ -46,7 +46,7 @@ export function NewsPage() {
           <div role="group" aria-label="뉴스 분류" className="flex gap-1">
             {FILTERS.map(([k, l]) => (
               <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold ${filter === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{l}</button>
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold ${filter === k ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{l}</button>
             ))}
           </div>
           <label htmlFor="news-q" className="sr-only">뉴스 제목 검색</label>
@@ -64,7 +64,7 @@ export function NewsPage() {
           {shown.map((a) => (
             <li key={a.id}>
               <a href={a.url} target="_blank" rel="noopener noreferrer" className="group block px-4 py-3 hover:bg-slate-50">
-                <span className="block text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-blue-700">
+                <span className="block text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-violet-300">
                   {a.title}<span aria-hidden="true"> ↗</span><span className="sr-only"> (새 탭에서 열기)</span>
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
