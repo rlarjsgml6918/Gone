@@ -1447,3 +1447,82 @@ async def live_quote_api(ticker: str = ""):
         return {"error": "현재가를 확인하지 못했어요."}
     return {"ticker": ticker, "market": mk, "price": q["current_price"], "change_rate": q.get("change_rate"),
             "server_time": _dt.datetime.now(_dt.timezone.utc).isoformat()}
+
+
+# ───────────────────────────── 한국투자증권(KIS) 내 실계좌 (조회 전용) ─────────────────────────────
+import kis_client as _kis
+
+TTL_KIS_BALANCE = 10   # 한투 호출 횟수 제한을 아끼려고 10초 캐시
+
+
+@app.get("/api/kis/status")
+async def kis_status():
+    """어느 쪽(실전/모의) 키가 .env에 들어 있는지만 알려줌 (키 값은 절대 내보내지 않음)"""
+    return {"configured": _kis.configured(), "read_only": True}
+
+
+@app.get("/api/kis/balance")
+async def kis_balance(env: str = "real"):
+    """내 한국투자증권 계좌의 보유 종목·예수금·평가손익. 조회만 하며 주문 기능은 없음"""
+    if env not in ("real", "paper"):
+        return {"error": "env는 real 또는 paper여야 해요."}
+    if not _kis.configured().get(env):
+        return {"error": "키가 설정되지 않았어요. .env의 KIS_ 항목을 확인한 뒤 서버를 다시 시작해 주세요.", "not_configured": True}
+    try:
+        return await _cached(("kis-balance", env), TTL_KIS_BALANCE, _kis.fetch_balance, env)
+    except _kis.KisError as e:
+        return {"error": str(e)}
+    except Exception as e:
+        print(f"⚠️ KIS 잔고 조회 실패({env}): {type(e).__name__}")
+        return {"error": "잔고를 불러오지 못했어요."}
+
+
+# ───────────────────────────── 내가 직접 입력한 보유 종목 (예: 토스증권) ─────────────────────────────
+import manual_holdings as _mh
+
+_manual_lock = asyncio.Lock()
+
+
+class ManualIn(BaseModel):
+    ticker: str
+    name: str | None = None
+    qty: float
+    avg_price: float      # 평균 매입가 (국내는 원, 미국은 달러)
+
+
+async def _manual_view(holdings: list) -> dict:
+    quotes = await _sim_quotes([h["ticker"] for h in holdings])
+    fx = await usd_krw_rate()
+    return {**_mh.valuation(holdings, quotes, fx), "source": "manual"}
+
+
+@app.get("/api/manual/holdings")
+async def manual_holdings_list():
+    """내가 직접 입력한 보유 종목과 현재 시세로 계산한 평가손익 (입력한 숫자 그대로라 실제 잔고와 다를 수 있음)"""
+    return await _manual_view(_mh.load())
+
+
+@app.post("/api/manual/holdings")
+async def manual_holdings_save(item: ManualIn):
+    """종목 한 개 추가. 같은 종목을 다시 보내면 수량·평균 매입가를 덮어씀"""
+    ticker = item.ticker.strip().upper()
+    mk = market_of(ticker)
+    if mk is None:
+        return {"error": "티커를 확인해 주세요."}
+    quote = (await _sim_quotes([ticker]))[ticker]
+    if quote["price"] is None:
+        return {"error": "이 종목의 현재가를 확인하지 못했어요. 종목을 다시 골라 주세요."}
+    try:
+        entry = _mh.make_entry(ticker, item.name, mk, item.qty, item.avg_price)
+        async with _manual_lock:
+            _mh.save(_mh.upsert(_mh.load(), entry))
+    except _mh.ManualError as e:
+        return {"error": str(e)}
+    return await _manual_view(_mh.load())
+
+
+@app.delete("/api/manual/holdings/{ticker}")
+async def manual_holdings_delete(ticker: str):
+    async with _manual_lock:
+        _mh.save(_mh.remove(_mh.load(), ticker))
+    return await _manual_view(_mh.load())
