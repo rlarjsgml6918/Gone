@@ -1551,7 +1551,32 @@ _DENY_MESSAGES = {
 }
 
 
+_ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+_env_mtime = os.path.getmtime(_ENV_PATH) if os.path.exists(_ENV_PATH) else None
+
+
+def _sync_auth_env(path: str = None) -> bool:
+    """.env가 바뀌었으면(비밀번호 설정.bat) 로그인 설정 두 값만 다시 읽음 → 서버를 다시 켜지 않아도 새 비밀번호가 바로 적용되고,
+    비밀 값이 바뀌어서 이미 로그인한 모든 기기가 로그아웃됨. (서버가 켜진 뒤 한 번도 안 바뀌었으면 아무것도 안 함)"""
+    global _env_mtime
+    from dotenv import dotenv_values
+    path = path or _ENV_PATH
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return False
+    if mtime == _env_mtime:
+        return False
+    _env_mtime = mtime
+    vals = dotenv_values(path)
+    for key in ("APP_PASSWORD_HASH", "APP_SESSION_SECRET"):
+        os.environ[key] = (vals.get(key) or "").strip()
+    print("🔑 .env가 바뀌어서 로그인 설정을 다시 읽었어요 (이미 로그인한 기기는 로그아웃돼요)")
+    return True
+
+
 def _auth_config():
+    _sync_auth_env()
     h = os.getenv("APP_PASSWORD_HASH", "").strip()
     s = os.getenv("APP_SESSION_SECRET", "").strip()
     return h, s, bool(h and s)

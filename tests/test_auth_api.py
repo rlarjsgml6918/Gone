@@ -146,5 +146,33 @@ class AuthApiTest(unittest.TestCase):
         self.assertEqual(c.post("/api/auth/login", json={"password": "가" * 500}).status_code, 422)
 
 
+class EnvReloadTest(unittest.TestCase):
+    """비밀번호 설정.bat으로 .env가 바뀌면 서버를 다시 켜지 않아도 새 비밀번호가 적용되고 예전 로그인은 풀림"""
+
+    @staticmethod
+    def write_env(path, password, secret_char):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"APP_PASSWORD_HASH={sec.hash_password(password, iters=1000)}\nAPP_SESSION_SECRET={secret_char * 64}\n")
+
+    def test_changed_env_file_is_reloaded_and_old_sessions_die(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, ".env")
+            self.write_env(path, "첫번째-비밀번호-1", "a")
+            with mock.patch.dict(os.environ, {"APP_PASSWORD_HASH": "", "APP_SESSION_SECRET": ""}), mock.patch.object(main, "_env_mtime", None):
+                self.assertTrue(main._sync_auth_env(path))
+                old_token = sec.make_session(os.environ["APP_SESSION_SECRET"])
+                self.assertTrue(sec.verify_session(old_token, os.environ["APP_SESSION_SECRET"]))
+                self.assertTrue(sec.verify_password("첫번째-비밀번호-1", os.environ["APP_PASSWORD_HASH"]))
+                self.assertFalse(main._sync_auth_env(path))                                  # 안 바뀌었으면 아무것도 안 함
+                self.write_env(path, "두번째-비밀번호-2", "b")
+                t = os.path.getmtime(path) + 10
+                os.utime(path, (t, t))
+                self.assertTrue(main._sync_auth_env(path))                                   # 바뀌었으니 다시 읽음
+                self.assertTrue(sec.verify_password("두번째-비밀번호-2", os.environ["APP_PASSWORD_HASH"]))
+                self.assertFalse(sec.verify_password("첫번째-비밀번호-1", os.environ["APP_PASSWORD_HASH"]))
+                self.assertFalse(sec.verify_session(old_token, os.environ["APP_SESSION_SECRET"]))   # 예전 로그인은 무효
+
+
 if __name__ == "__main__":
     unittest.main()

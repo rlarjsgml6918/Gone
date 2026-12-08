@@ -49,7 +49,7 @@ def main() -> int:
     new = upsert_env(raw, {"APP_PASSWORD_HASH": security.hash_password(pw), "APP_SESSION_SECRET": security.new_secret()}, newline)
     with open(ENV_PATH, "wb") as f:
         f.write(new.encode("utf-8"))
-    print("✅ 비밀번호를 저장했어요. 서버를 다시 시작하면 적용돼요. (이미 로그인한 기기는 모두 로그아웃돼요)")
+    print("✅ 비밀번호를 저장했어요. 서버가 켜져 있으면 곧바로 적용되고, 이미 로그인한 기기는 모두 로그아웃돼요.")
     return 0
 
 
