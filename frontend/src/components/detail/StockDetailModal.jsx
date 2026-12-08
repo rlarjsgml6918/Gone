@@ -166,7 +166,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">{history.length > 1 ? '이전 종목' : '목록으로'}</span>
             </button>
-            <h2 id="stock-detail-title" className="flex-1 min-w-0 truncate text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            <h2 id="stock-detail-title" className="flex-1 min-w-0 truncate text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">
               {koName}
               {enName && <span className="ml-1.5 text-sm sm:text-base font-semibold text-slate-500">({enName})</span>}
             </h2>
@@ -194,7 +194,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
           <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {m ? (
               <>
-                <span className={`text-2xl sm:text-3xl font-extrabold tabular-nums ${m.quote.current_price == null ? 'text-slate-500' : 'text-slate-900'}`}>
+                <span className={`text-2xl sm:text-3xl font-bold tabular-nums ${m.quote.current_price == null ? 'text-slate-500' : 'text-slate-900'}`}>
                   {m.quote.price_text}
                 </span>
                 <span className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg border text-sm font-bold tabular-nums ${TONE_BADGE[tone]}`}>

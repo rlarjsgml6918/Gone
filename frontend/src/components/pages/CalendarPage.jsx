@@ -46,7 +46,7 @@ export function CalendarPage() {
       <PageHeader title={<span id="cal-title">캘린더</span>} desc="한국·미국 증시가 쉬거나 일찍 닫는 날을 모아 봤어요. 주말은 표시하지 않아요.">
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => move(-1)} aria-label="이전 달" className={nav}>←</button>
-          <p className="min-w-28 text-center text-lg font-extrabold tabular-nums text-slate-900" aria-live="polite">{ym.year}년 {ym.month}월</p>
+          <p className="min-w-28 text-center text-lg font-bold tabular-nums text-slate-900" aria-live="polite">{ym.year}년 {ym.month}월</p>
           <button type="button" onClick={() => move(1)} aria-label="다음 달" className={nav}>→</button>
           <button type="button" onClick={() => setYm({ year: now.getFullYear(), month: now.getMonth() + 1 })} className={nav}>오늘</button>
         </div>

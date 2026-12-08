@@ -173,7 +173,7 @@ export function MobileMenu({ view, onChange, alertBadge, open, onClose }) {
       <nav role="dialog" aria-modal="true" aria-label="전체 메뉴"
            className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
         <div className="flex items-center justify-between px-5 pb-1 pt-4">
-          <p className="text-lg font-extrabold text-slate-900" translate="no">전체</p>
+          <p className="text-lg font-bold text-slate-900" translate="no">전체</p>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="메뉴 닫기"
                   className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">
             <X size={22} aria-hidden="true" />

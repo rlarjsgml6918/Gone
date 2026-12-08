@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { sendChat } from '../api';
 import { clearChat, getChat, setChat, setChatMine, useChat, useChatMine, useWatchlist } from '../utils/watchlist';
 
@@ -108,9 +108,9 @@ export function ChatBot({ open, onClose, onSelectStock }) {
         className="absolute inset-x-0 bottom-0 top-10 flex flex-col rounded-t-2xl border border-slate-200 bg-slate-50 shadow-2xl sm:inset-y-4 sm:left-auto sm:right-4 sm:w-[26rem] sm:rounded-2xl"
       >
         <header className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 sm:rounded-t-2xl">
-          <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-violet-400"><Bot size={20} /></span>
+          <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-violet-400"><MessageCircle size={20} /></span>
           <div className="min-w-0 flex-1">
-            <h2 id="chat-title" className="text-base font-extrabold text-slate-900">AI 주식 헬퍼</h2>
+            <h2 id="chat-title" className="text-base font-bold text-slate-900">AI 주식 헬퍼</h2>
             <p className="text-[11px] text-slate-500">종목 이름을 넣어 물어보세요. 앱이 확인한 자료로 답해요.</p>
           </div>
           {messages.length > 0 && (

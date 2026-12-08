@@ -4,7 +4,7 @@ export function PageHeader({ title, desc, children }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div className="min-w-0">
-        <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{title}</h2>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h2>
         {desc && <p className="mt-1 text-sm text-slate-600">{desc}</p>}
       </div>
       {children}

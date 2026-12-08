@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Lock, TrendingUp } from 'lucide-react';
+import { Lock } from 'lucide-react';
+import { Logo } from './Logo';
 import { AUTH_REQUIRED_EVENT, fetchAuthStatus, loginWithPassword } from '../api';
 
 function Shell({ children }) {
@@ -7,8 +8,8 @@ function Shell({ children }) {
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-blue-500 text-white" aria-hidden="true"><TrendingUp size={20} strokeWidth={2.6} /></span>
-          <span className="text-lg font-extrabold tracking-tight text-slate-900" translate="no">Geoni&apos;s Stock Vibe</span>
+          <Logo size={36} />
+          <span className="text-lg font-bold tracking-tight text-slate-900" translate="no">Geoni&apos;s Stock Vibe</span>
         </div>
         {children}
       </div>
@@ -40,7 +41,7 @@ function LoginForm({ onDone }) {
 
   return (
     <Shell>
-      <h1 className="mt-6 flex items-center gap-2 text-xl font-extrabold text-slate-900"><Lock size={20} aria-hidden="true" /> 비밀번호를 입력해 주세요</h1>
+      <h1 className="mt-6 flex items-center gap-2 text-xl font-bold text-slate-900"><Lock size={20} aria-hidden="true" /> 비밀번호를 입력해 주세요</h1>
       <p className="mt-1 text-sm text-slate-500">이 기기에서 처음 들어왔어요. 내 계좌 정보가 있어서 비밀번호가 필요해요.</p>
       <form onSubmit={submit} className="mt-5">
         <label htmlFor="gate-pw" className="sr-only">비밀번호</label>
@@ -67,7 +68,7 @@ function LoginForm({ onDone }) {
 function Notice({ title, children }) {
   return (
     <Shell>
-      <h1 className="mt-6 text-xl font-extrabold text-slate-900">{title}</h1>
+      <h1 className="mt-6 text-xl font-bold text-slate-900">{title}</h1>
       <div className="mt-2 space-y-2 text-sm leading-relaxed text-slate-600">{children}</div>
     </Shell>
   );

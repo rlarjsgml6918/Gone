@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useRef, useState } from 'react';
-import { Bot, TrendingUp } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
+import { Logo } from './components/Logo';
 import { SearchBar } from './components/SearchBar';
 import { ChatBot } from './components/ChatBot';
 import { TrendSummary } from './components/TrendSummary';
@@ -180,10 +181,8 @@ export function App() {
             aria-label="Geoni's Stock Vibe 홈으로 이동"
             className="flex shrink-0 items-center gap-2 rounded-lg -ml-1 px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-500 text-white" aria-hidden="true">
-              <TrendingUp size={18} strokeWidth={2.6} />
-            </span>
-            <span className="hidden sm:inline text-[17px] font-extrabold tracking-tight text-slate-900 whitespace-nowrap" translate="no">
+            <Logo size={32} />
+            <span className="hidden sm:inline text-[17px] font-bold tracking-tight text-slate-900 whitespace-nowrap" translate="no">
               Geoni's Stock Vibe
             </span>
           </button>
@@ -194,13 +193,13 @@ export function App() {
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            aria-label="AI 주식 헬퍼 열기"
+            aria-label="주식 헬퍼 열기"
             aria-haspopup="dialog"
-            title="AI 주식 헬퍼"
+            title="주식 헬퍼"
             className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3"
           >
-            <Bot size={20} strokeWidth={2} aria-hidden="true" />
-            <span className="hidden text-sm font-semibold lg:inline">AI 헬퍼</span>
+            <MessageCircle size={20} strokeWidth={2} aria-hidden="true" />
+            <span className="hidden text-sm font-semibold lg:inline">물어보기</span>
           </button>
         </div>
 

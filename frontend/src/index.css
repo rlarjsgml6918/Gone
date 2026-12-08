@@ -7,6 +7,12 @@
    - sky: 하락·손실 표시 전용 파랑 (강조색과 섞이지 않게 분리)
    - red: 상승·이익 / emerald·amber: 안내 색 (50~200은 어두운 배경, 600~900은 밝은 글자) */
 @theme {
+  /* 모서리: 기본 Tailwind보다 각지게 (너무 말랑한 카드 느낌 줄이기) */
+  --radius-lg: 0.4375rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
 
   --color-slate-50: #0f131a;
@@ -20,16 +26,21 @@
   --color-slate-800: #dde2ea;
   --color-slate-900: #eef1f6;
 
-  --color-blue-50: #1b1636;
-  --color-blue-100: #251d4a;
-  --color-blue-200: #3b2e78;
-  --color-blue-300: #6a54c9;
-  --color-blue-400: #9279f2;
-  --color-blue-500: #8b6cf6;
-  --color-blue-600: #7c5cf0;
-  --color-blue-700: #6a47e0;
-  --color-blue-800: #5a3bc4;
-  --color-blue-900: #4a31a3;
+  --color-blue-50: #1a1830;
+  --color-blue-100: #232040;
+  --color-blue-200: #353060;
+  --color-blue-300: #5a52a0;
+  --color-blue-400: #8f86d8;
+  --color-blue-500: #7d72cc;
+  --color-blue-600: #6f63c2;
+  --color-blue-700: #5f54b0;
+  --color-blue-800: #4f4596;
+  --color-blue-900: #41397d;
+
+  /* 강조 글자색(text-violet-*) */
+  --color-violet-200: #d4cff0;
+  --color-violet-300: #bdb6e8;
+  --color-violet-400: #a59cde;
 
   --color-sky-50: #0f2236;
   --color-sky-100: #14304d;
@@ -99,14 +110,16 @@
 }
 
 @layer base {
+  /* 스크롤 상자 안의 숨은 글자(sr-only)는 absolute라서, 상자가 위치 기준이 아니면 상자 밖으로 삐져나가 폰에서 화면 폭을 늘려 버림 */
+  .overflow-x-auto, .overflow-auto, .overflow-y-auto { position: relative; }
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
-  ::selection { background: #4a31a3; color: #eef1f6; }
+  ::selection { background: #41397d; color: #eef1f6; }
   :where(button, [role="button"], a, summary) { touch-action: manipulation; }
   * { scrollbar-color: #333b49 transparent; scrollbar-width: thin; }
-  input, textarea { caret-color: #a78bfa; }
+  input, textarea { caret-color: #a59cde; }
   body {
     /* 숫자는 자릿수 폭이 같아야 오르내릴 때 흔들리지 않음 */
     font-feature-settings: "tnum" 1;
@@ -174,21 +187,21 @@ html[data-theme="light"] {
   --color-slate-800: #212a35;
   --color-slate-900: #191f28;
 
-  --color-blue-50: #f3efff;
-  --color-blue-100: #e6dcff;
-  --color-blue-200: #cdbdff;
-  --color-blue-300: #a78bfa;
-  --color-blue-400: #9279f2;
-  --color-blue-500: #8b6cf6;
-  --color-blue-600: #7c5cf0;
-  --color-blue-700: #6a47e0;
-  --color-blue-800: #5a3bc4;
-  --color-blue-900: #4a31a3;
+  --color-blue-50: #f1effa;
+  --color-blue-100: #e4e0f5;
+  --color-blue-200: #cdc7ec;
+  --color-blue-300: #aaa1de;
+  --color-blue-400: #8c82d3;
+  --color-blue-500: #7d72cc;
+  --color-blue-600: #6f63c2;
+  --color-blue-700: #5f54b0;
+  --color-blue-800: #4f4596;
+  --color-blue-900: #41397d;
 
   /* 강조 글자색(text-violet-*): 밝은 바탕에서는 진한 보라 */
-  --color-violet-200: #4a31a3;
-  --color-violet-300: #5a3bc4;
-  --color-violet-400: #6a47e0;
+  --color-violet-200: #41397d;
+  --color-violet-300: #4f4596;
+  --color-violet-400: #5f54b0;
 
   --color-sky-50: #e8f3ff;
   --color-sky-100: #d4e8ff;
@@ -234,7 +247,7 @@ html[data-theme="light"] {
   --color-amber-800: #92400e;
   --color-amber-900: #78350f;
 }
-html[data-theme="light"] ::selection { background: #e6dcff; color: #191f28; }
+html[data-theme="light"] ::selection { background: #e4e0f5; color: #191f28; }
 html[data-theme="light"] * { scrollbar-color: #d1d6db transparent; }
 
 

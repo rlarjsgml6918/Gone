@@ -102,7 +102,7 @@ function Result({ id, onSelectStock }) {
 
   return (
     <div>
-      <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">{d.title}</h3>
+      <h3 className="text-2xl font-bold tracking-tight text-slate-900">{d.title}</h3>
       <p className="mt-0.5 text-sm text-slate-600">{d.desc}</p>
       <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="적용된 조건">
         {d.filters.map((f) => <li key={f} className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-violet-300">{f}</li>)}

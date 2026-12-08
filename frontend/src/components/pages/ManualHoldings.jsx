@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { deleteManualHolding, fetchManualHoldings, fetchSearch, saveManualHolding } from '../../api';
 import { useLivePoll } from '../../utils/useLivePoll';
 import { EmptyState } from './PageHeader';
+import { StatStrip } from '../StatStrip';
 
 const won = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ko-KR')}원`);
 const signedWon = (n) => (n == null ? '—' : `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('ko-KR')}원`);
@@ -119,7 +120,7 @@ export function ManualHoldings({ onSelectStock }) {
     <section aria-labelledby="mh-title" className="mt-10">
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 id="mh-title" className="text-xl font-extrabold text-slate-900">토스증권 등 직접 입력한 보유 종목</h3>
+          <h3 id="mh-title" className="text-xl font-bold text-slate-900">토스증권 등 직접 입력한 보유 종목</h3>
           <p className="mt-1 text-sm text-slate-600">자동 연동이 안 되는 증권사는 종목, 수량, 평균 매입가를 직접 넣어요. 이 PC에만 저장돼요.</p>
         </div>
         {!form && <button type="button" onClick={() => setForm({})} className="cursor-pointer rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ 보유 종목 추가</button>}
@@ -137,33 +138,24 @@ export function ManualHoldings({ onSelectStock }) {
 
       {d && d.positions.length > 0 && (
         <>
-          <dl className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-4 sm:col-span-1">
-              <dt className="text-xs font-semibold text-slate-500">평가금액</dt>
-              <dd className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">{won(d.summary.value)}</dd>
-              <dd className="text-xs text-slate-500">매입 {won(d.summary.cost)}</dd>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <dt className="text-xs font-semibold text-slate-500">평가손익</dt>
-              <dd className={`mt-1 text-xl font-extrabold tabular-nums ${tone(d.summary.pnl)}`}>{signedWon(d.summary.pnl)}</dd>
-              <dd className={`text-xs font-semibold tabular-nums ${tone(d.summary.pnl)}`}>{signedPct(d.summary.pnl_rate)}</dd>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <dt className="text-xs font-semibold text-slate-500">오늘 변동</dt>
-              <dd className={`mt-1 text-xl font-extrabold tabular-nums ${tone(d.summary.day_change)}`}>{signedWon(d.summary.day_change)}</dd>
-            </div>
-          </dl>
+          <div className="mb-3">
+            <StatStrip label="직접 입력 보유 종목 요약" items={[
+              { label: '평가금액', value: won(d.summary.value), sub: `매입 ${won(d.summary.cost)}` },
+              { label: '평가손익', value: signedWon(d.summary.pnl), tone: tone(d.summary.pnl), sub: signedPct(d.summary.pnl_rate), subTone: tone(d.summary.pnl) },
+              { label: '오늘 변동', value: signedWon(d.summary.day_change), tone: tone(d.summary.day_change), wide: true },
+            ]} />
+          </div>
           {!d.summary.priced_all && <p role="alert" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">일부 종목의 현재가를 받지 못해 합계에서 빠졌어요.</p>}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[44rem] text-sm">
+            <table className="w-full text-sm sm:min-w-[44rem]">
               <caption className="sr-only">직접 입력한 보유 종목</caption>
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-left font-semibold">종목</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">수량</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">평균 매입가</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">현재가</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">평가금액</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold hidden sm:table-cell">수량</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold hidden sm:table-cell">평균 매입가</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold hidden sm:table-cell">현재가</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold hidden sm:table-cell">평가금액</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">평가손익</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold"><span className="sr-only">관리</span></th>
                 </tr>
@@ -175,11 +167,12 @@ export function ManualHoldings({ onSelectStock }) {
                       <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })} className="cursor-pointer text-left hover:text-violet-300 hover:underline">
                         {p.name}<span className="ml-1.5 text-xs font-normal text-slate-500">{p.ticker}</span>
                       </button>
+                      <span className="mt-0.5 block text-xs font-normal tabular-nums text-slate-500 sm:hidden">{p.qty.toLocaleString('ko-KR')}주 · 평균 {local(p.avg_price, p.market)}{p.price == null ? '' : ` · 현재 ${local(p.price, p.market)}`}</span>
                     </th>
-                    <td className="px-3 py-2 text-right tabular-nums">{p.qty.toLocaleString('ko-KR')}주</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{local(p.avg_price, p.market)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{p.price == null ? '—' : local(p.price, p.market)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{won(p.value_krw)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{p.qty.toLocaleString('ko-KR')}주</td>
+                    <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{local(p.avg_price, p.market)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{p.price == null ? '—' : local(p.price, p.market)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{won(p.value_krw)}</td>
                     <td className={`px-3 py-2 text-right font-semibold tabular-nums ${tone(p.pnl_krw)}`}>{signedWon(p.pnl_krw)}<span className="block text-xs">{signedPct(p.pnl_rate)}</span></td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       {confirmDel === p.ticker ? (

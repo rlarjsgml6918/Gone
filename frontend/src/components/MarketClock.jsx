@@ -103,7 +103,7 @@ export function MarketClock() {
 
   const nowDate = new Date(now);
   return (
-    <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-nowrap items-center gap-x-2 overflow-x-auto whitespace-nowrap sm:flex-wrap sm:gap-y-1 sm:whitespace-normal [scrollbar-width:none]">
+    <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <p className="inline-flex shrink-0 items-baseline gap-1.5 px-1 text-xs text-slate-500 tabular-nums">
         <span className="font-bold text-slate-900">{kstTime.format(nowDate)}</span>
         <span>{kstDate.format(nowDate)} · 뉴욕 {nyTime.format(nowDate)}</span>

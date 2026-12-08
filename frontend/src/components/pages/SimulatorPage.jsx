@@ -6,6 +6,7 @@ import { StyleRow } from '../StyleAdvice';
 import { HOLDING_LABEL } from '../../utils/format';
 import { useEnabledStyles } from '../../utils/watchlist';
 import { PageHeader } from './PageHeader';
+import { StatStrip } from '../StatStrip';
 
 const won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 const signedWon = (n) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('ko-KR')}원`;
@@ -35,30 +36,14 @@ function getVisit() {
 }
 
 function Summary({ v }) {
-  const card = 'rounded-xl border border-slate-200 bg-white p-4';
   return (
-    <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <div className={`${card} col-span-2 md:col-span-1`}>
-        <dt className="text-xs font-semibold text-slate-500">총 자산</dt>
-        <dd className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">{won(v.total)}</dd>
-        <dd className="text-xs text-slate-500">시작 {won(v.initial)}</dd>
-      </div>
-      <div className={card}>
-        <dt className="text-xs font-semibold text-slate-500">총 손익</dt>
-        <dd className={`mt-1 text-2xl font-extrabold tabular-nums ${tone(v.pnl_krw)}`}>{signedWon(v.pnl_krw)}</dd>
-        <dd className={`text-xs font-semibold tabular-nums ${tone(v.pnl_krw)}`}>{signedPct(v.pnl_rate)}</dd>
-      </div>
-      <div className={card}>
-        <dt className="text-xs font-semibold text-slate-500">오늘 변동 (보유 종목)</dt>
-        <dd className={`mt-1 text-2xl font-extrabold tabular-nums ${tone(v.day_change_krw)}`}>{signedWon(v.day_change_krw)}</dd>
-        <dd className="text-xs text-slate-500">전일 종가 대비</dd>
-      </div>
-      <div className={`${card} col-span-2 md:col-span-1`}>
-        <dt className="text-xs font-semibold text-slate-500">현금 · 주식 평가금액</dt>
-        <dd className="mt-1 text-lg font-bold tabular-nums text-slate-900">{won(v.cash)}</dd>
-        <dd className="text-xs tabular-nums text-slate-500">주식 {won(v.stock_value)} · 실현손익 <span className={tone(v.realized_krw)}>{signedWon(v.realized_krw)}</span></dd>
-      </div>
-    </dl>
+    <StatStrip label="가상 계좌 요약" items={[
+      { label: '총 자산', value: won(v.total), sub: `시작 ${won(v.initial)}`, wide: true },
+      { label: '총 손익', value: signedWon(v.pnl_krw), tone: tone(v.pnl_krw), sub: signedPct(v.pnl_rate), subTone: tone(v.pnl_krw) },
+      { label: '오늘 변동 (보유 종목)', value: signedWon(v.day_change_krw), tone: tone(v.day_change_krw), sub: '전일 종가 대비' },
+      { label: '현금 · 주식 평가금액', value: won(v.cash), wide: true,
+        sub: <>주식 {won(v.stock_value)} · 실현손익 <span className={tone(v.realized_krw)}>{signedWon(v.realized_krw)}</span></> },
+    ]} />
   );
 }
 

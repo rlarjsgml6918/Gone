@@ -92,8 +92,8 @@ function Choice({ on, onClick, label, desc, children }) {
 
 // 미리보기 그림은 지금 테마와 상관없이 항상 그 테마의 색으로 그림
 const PREVIEW = {
-  dark: { page: '#0a0d14', card: '#11151c', line: '#232a36', text: '#eef1f6', sub: '#8b95a7', up: '#ff6672', down: '#4a9bff', accent: '#7c5cf0' },
-  light: { page: '#f2f4f6', card: '#ffffff', line: '#e5e8eb', text: '#191f28', sub: '#6b7684', up: '#e42939', down: '#2272eb', accent: '#7c5cf0' },
+  dark: { page: '#0a0d14', card: '#11151c', line: '#232a36', text: '#eef1f6', sub: '#8b95a7', up: '#ff6672', down: '#4a9bff', accent: '#6f63c2' },
+  light: { page: '#f2f4f6', card: '#ffffff', line: '#e5e8eb', text: '#191f28', sub: '#6b7684', up: '#e42939', down: '#2272eb', accent: '#6f63c2' },
 };
 
 function ThemePreview({ id }) {
@@ -131,7 +131,7 @@ const COLOR_SWATCH = {
 function ColorPreview({ id }) {
   const c = COLOR_SWATCH[id];
   return (
-    <div aria-hidden="true" className="flex items-center justify-center gap-4 rounded-xl bg-slate-100 py-4 text-base font-extrabold tabular-nums">
+    <div aria-hidden="true" className="flex items-center justify-center gap-4 rounded-xl bg-slate-100 py-4 text-base font-bold tabular-nums">
       <span style={{ color: c.up }}>▲ {c.upLabel}</span>
       <span style={{ color: c.down }}>▼ {c.downLabel}</span>
     </div>

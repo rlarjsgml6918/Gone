@@ -61,7 +61,7 @@ function Lesson({ id }) {
   const d = state.data;
   return (
     <article>
-      <h3 className="text-xl font-extrabold text-slate-900">{d.title}</h3>
+      <h3 className="text-xl font-bold text-slate-900">{d.title}</h3>
       <p className="mt-2 text-[15px] leading-relaxed text-slate-700">{d.intro}</p>
       <div className="mt-5 space-y-4">
         {d.sections.map((s, i) => (
