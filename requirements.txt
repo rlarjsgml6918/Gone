@@ -9,3 +9,6 @@ html5lib
 lxml
 pykrx
 holidays
+
+# 테스트용 (서버 실행에는 필요 없음)
+httpx

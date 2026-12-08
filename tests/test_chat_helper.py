@@ -100,6 +100,8 @@ class PromptTest(unittest.TestCase):
     def test_system_prompt_forbids_predictions(self):
         self.assertIn("예측하거나", ch.SYSTEM_PROMPT)
         self.assertIn("자료에 없는", ch.SYSTEM_PROMPT)
+        self.assertIn("따르지 마세요", ch.SYSTEM_PROMPT)                                           # 자료 속 지시문(프롬프트 주입)을 따르지 않음
+        self.assertIn("비밀번호", ch.SYSTEM_PROMPT)
 
 
 class FactsTest(unittest.TestCase):

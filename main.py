@@ -49,6 +49,7 @@ from stock_price import (enrich_categories_with_price, get_stock_price, resolve_
 
 @asynccontextmanager
 async def lifespan(_app):
+    _mount_web()   # 빌드된 화면(frontend/dist)이 있으면 같은 서버에서 내려줌 (폰 접속용)
     # 서버가 뜨자마자 메인 대시보드 데이터를 미리 계산해 두어 첫 화면을 빠르게
     tasks = [asyncio.create_task(market_overview()), asyncio.create_task(congress_trades_api()),
              asyncio.create_task(famous_investors_api()), asyncio.create_task(screen_result_api("small-growth")),
@@ -59,12 +60,13 @@ async def lifespan(_app):
 
 app = FastAPI(title="Geoni's Stock Vibe API", lifespan=lifespan)
 
+# 개발할 때 화면 서버(localhost:5173)가 이 서버에 요청하는 것만 허용. 폰에서는 이 서버가 화면까지 내려주므로(같은 주소) CORS가 필요 없음
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 # 💡 키워드별 AI 분석 결과(주가 제외)를 기억해 두는 메모리 캐시.
@@ -662,7 +664,7 @@ async def stock_analysis_api(ticker: str = "", name: str = ""):
             result = await build_stock_analysis(target)
         except Exception as e:
             print(f"⚠️ 종합 분석 실패({target['code']}): {e}")
-            return {"error": f"종합 분석을 만들지 못했어요: {e}"}
+            return {"error": "종합 분석을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."}
         return detail_cache.set(key, result, TTL_ANALYSIS)
 
 
@@ -1526,3 +1528,117 @@ async def manual_holdings_delete(ticker: str):
     async with _manual_lock:
         _mh.save(_mh.remove(_mh.load(), ticker))
     return await _manual_view(_mh.load())
+
+
+
+# ───────────────────────────── 접속 보안 (폰 등 다른 기기에서 쓸 때) ─────────────────────────────
+# 이 PC(127.0.0.1)에서 직접 쓸 때는 그대로. 다른 기기는 Tailscale 주소(집 모드에서는 집 와이파이도)에서만 들어올 수 있고, 비밀번호 로그인이 필요함.
+# 비밀번호를 설정하지 않았다면 다른 기기는 모두 막힘. 설정: 비밀번호 설정.bat (set_password.py)
+import security as _sec
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from pydantic import Field
+from dotenv import load_dotenv as _load_dotenv
+
+_load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+_login_limiter = _sec.LoginLimiter()
+_rate_limiter = _sec.RateLimiter(limit=300, window_sec=60)
+_PROXY_HEADERS = ("x-forwarded-for", "forwarded", "x-real-ip", "x-forwarded-host")
+_DENY_MESSAGES = {
+    "blocked_network": "이 주소에서는 접속할 수 없어요. Tailscale 안에서만 쓸 수 있어요.",
+    "password_not_set": "다른 기기에서 쓰려면 먼저 이 PC에서 '비밀번호 설정.bat'으로 비밀번호를 정해 주세요.",
+    "login_required": "로그인이 필요해요.",
+}
+
+
+def _auth_config():
+    h = os.getenv("APP_PASSWORD_HASH", "").strip()
+    s = os.getenv("APP_SESSION_SECRET", "").strip()
+    return h, s, bool(h and s)
+
+
+def _allow_lan() -> bool:
+    """집 와이파이 같은 내부망 접속을 허용할지. 기본은 꺼짐(Tailscale만). 집에서만 '폰용 시작(집 와이파이).bat'으로 켬"""
+    return os.getenv("APP_ALLOW_LAN", "").strip() == "1"
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
+def _is_proxied(request: Request) -> bool:
+    return any(k in request.headers for k in _PROXY_HEADERS)
+
+
+@app.middleware("http")
+async def access_guard(request: Request, call_next):
+    host, path = _client_ip(request), request.url.path
+    _, secret, configured = _auth_config()
+    authed = _sec.verify_session(request.cookies.get(_sec.COOKIE_NAME), secret)
+    allowed, status, reason = _sec.decide_access(host=host, proxied=_is_proxied(request), path=path, authed=authed, configured=configured, allow_lan=_allow_lan())
+    if not allowed:
+        if reason != "login_required":
+            print(f"🔒 접속 차단({reason}): {host} {request.method} {path}")      # 주소만 기록하고 비밀번호·쿠키는 남기지 않음
+        return JSONResponse({"error": _DENY_MESSAGES[reason], "code": reason}, status_code=status)
+    if reason != "local":
+        if not _rate_limiter.allow(host):
+            return JSONResponse({"error": "요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.", "code": "rate_limited"}, status_code=429, headers={"Retry-After": "30"})
+        if not _sec.same_origin_ok(request.method, request.headers.get("origin"), request.headers.get("host")):
+            print(f"🔒 다른 사이트에서 온 요청 차단: {host} {request.method} {path}")
+            return JSONResponse({"error": "허용되지 않은 요청이에요.", "code": "bad_origin"}, status_code=403)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"           # 계좌·보유 종목 응답이 기기에 캐시로 남지 않게
+    else:
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+    return response
+
+
+class LoginIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+@app.get("/api/auth/status")
+async def auth_status(request: Request):
+    """화면이 로그인 화면을 보여줄지 정함: 이 PC에서 직접 쓰면 로그인 불필요"""
+    _, secret, configured = _auth_config()
+    local = _sec.is_loopback(_client_ip(request)) and not _is_proxied(request)
+    authed = _sec.verify_session(request.cookies.get(_sec.COOKIE_NAME), secret)
+    return {"required": not local, "configured": configured, "authenticated": local or authed}
+
+
+@app.post("/api/auth/login")
+async def auth_login(body: LoginIn, request: Request):
+    ip = _client_ip(request)
+    wait = _login_limiter.locked_for(ip)
+    if wait:
+        return JSONResponse({"error": f"비밀번호를 여러 번 틀려서 잠시 막았어요. {max(1, -(-wait // 60))}분 뒤에 다시 시도해 주세요.", "code": "locked"}, status_code=429, headers={"Retry-After": str(wait)})
+    stored, secret, configured = _auth_config()
+    if configured and await asyncio.to_thread(_sec.verify_password, body.password, stored):     # 해시 계산이 느려서 스레드에서 (서버가 멈추지 않게)
+        _login_limiter.ok(ip)
+        resp = JSONResponse({"ok": True})
+        resp.set_cookie(_sec.COOKIE_NAME, _sec.make_session(secret), max_age=_sec.SESSION_DAYS * 86400, httponly=True,
+                        samesite="strict", secure=request.url.scheme == "https", path="/")
+        print(f"🔓 로그인 성공: {ip}")
+        return resp
+    locked = _login_limiter.fail(ip)
+    print(f"🔒 로그인 실패: {ip}" + (" → 잠금" if locked else ""))
+    return JSONResponse({"error": "비밀번호가 맞지 않아요.", "code": "bad_password"}, status_code=401)
+
+
+@app.post("/api/auth/logout")
+async def auth_logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(_sec.COOKIE_NAME, path="/")
+    return resp
+
+
+def _mount_web():
+    """frontend/dist(빌드한 화면)가 있으면 이 서버가 함께 내려줌. 빌드 폴더만 열고 프로젝트의 다른 파일(.env, data 등)은 열지 않음"""
+    from fastapi.staticfiles import StaticFiles
+    dist = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
+    if os.path.isfile(os.path.join(dist, "index.html")) and not any(getattr(r, "name", "") == "web" for r in app.routes):
+        app.mount("/", StaticFiles(directory=dist, html=True), name="web")
