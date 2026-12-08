@@ -6,6 +6,7 @@ import { StarButton } from '../StarButton';
 import { MiniChartPanel } from './MiniChart';
 
 const POLL_MS = 5000;
+const PREVIEW_COUNT = 5;   // 처음에는 5개만 보여주고 '더보기'로 펼침
 const MARKET_TABS = [['ALL', '전체'], ['KR', '국내'], ['US', '해외']];
 const SORT_TABS = [['value', '거래대금'], ['volume', '거래량'], ['up', '급상승'], ['down', '급하락'], ['cap', '시가총액']];
 
@@ -24,6 +25,7 @@ export function LiveRank({ onSelectStock }) {
   const [sort, setSort] = useState('value');
   const [etf, setEtf] = useState(false);
   const [hover, setHover] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   const prev = useRef({ key: null, map: {} });
 
   // 가격이 바뀐 종목을 응답을 받는 순간에 비교해 표시 (같은 조건의 직전 응답과만 비교)
@@ -39,6 +41,7 @@ export function LiveRank({ onSelectStock }) {
   const { refresh } = useSettings();
   const every = scaleInterval(POLL_MS, refresh);   // 화면에 보이는 갱신 주기 문구용
   const items = data?.items ?? [];
+  const visible = expanded ? items : items.slice(0, PREVIEW_COUNT);
   const flash = data?.flash ?? {};
 
   const shown = hover && items.find((r) => r.ticker === hover.ticker) ? hover : items[0] ?? null;
@@ -80,7 +83,7 @@ export function LiveRank({ onSelectStock }) {
               {loading && !items.length && [...Array(8)].map((_, i) => (
                 <tr key={i} aria-hidden="true"><td colSpan={6} className="px-3 py-3"><div className="h-5 animate-pulse rounded bg-slate-100" /></td></tr>
               ))}
-              {items.map((r) => (
+              {visible.map((r) => (
                 <tr
                   key={r.ticker}
                   onMouseEnter={() => setHover(r)}
@@ -113,6 +116,16 @@ export function LiveRank({ onSelectStock }) {
             </tbody>
           </table>
           {!loading && !items.length && <p role="alert" className="py-10 text-center text-sm text-slate-600">{error || '표시할 종목이 없어요.'}</p>}
+          {items.length > PREVIEW_COUNT && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              className="w-full cursor-pointer border-t border-slate-100 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            >
+              {expanded ? '접기' : `더보기 (${items.length - PREVIEW_COUNT}개 더)`}
+            </button>
+          )}
         </div>
 
         <aside data-adv aria-label="선택한 종목 차트" className="hidden rounded-xl border border-slate-200 bg-white lg:sticky lg:top-40 lg:block">

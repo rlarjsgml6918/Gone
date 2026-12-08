@@ -14,6 +14,7 @@ import { StockAnalysis } from './StockAnalysis';
 import { StarButton } from '../StarButton';
 import { CompanyProfile } from './CompanyProfile';
 import { StockStyleCheck } from './StockStyleCheck';
+import { useIsMobile } from '../../utils/useIsMobile';
 
 const PERIODS = [
   ['1d', '1일'], ['5d', '5일'], ['1m', '1개월'], ['6m', '6개월'], ['ytd', 'YTD'], ['1y', '1년'],
@@ -29,6 +30,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
  * - 관련 종목을 누르면 모달 안에서 그 종목으로 전환되고, '뒤로' 버튼으로 돌아올 수 있음
  */
 export function StockDetailModal({ stock, onClose, onTrade }) {
+  const isMobile = useIsMobile();
   const [history, setHistory] = useState([stock]);
   const current = history[history.length - 1];
   const currentKey = stockKey(current);
@@ -216,8 +218,9 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
           </div>
         </header>
 
-        <div className="space-y-3 px-4 pt-4 sm:px-7 sm:pt-6">
-          <CompanyProfile ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />
+        {/* 폰: 차트가 먼저 보이도록 위에는 스타일 점검 칩 한 줄만 (회사 소개는 차트 아래). 컴퓨터: 회사 소개 → 칩 */}
+        <div className="space-y-3 px-4 pt-3 sm:px-7 sm:pt-6">
+          {!isMobile && <CompanyProfile ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />}
           <StockStyleCheck ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />
         </div>
 
@@ -321,6 +324,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
           </aside>
 
           <div aria-busy={insightsLoading} className="min-w-0 lg:col-start-1 space-y-4 sm:space-y-6">
+            {isMobile && <CompanyProfile ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />}
             {/* 버튼을 눌렀을 때만 분석 (종목이 바뀌면 key로 초기화) */}
             <div data-adv><StockAnalysis key={currentKey} stock={current} market={m?.market} /></div>
             {insights.error && insights.key === currentKey ? (

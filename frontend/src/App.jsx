@@ -166,13 +166,6 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col text-slate-900 font-sans pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        {/* 맨 위 줄: 현재 시각과 한국·미국 장 상태 (왼쪽 상단) */}
-        <div className="border-b border-slate-100">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5">
-            <MarketClock />
-          </div>
-        </div>
-
         {/* 메뉴(모바일) · 로고 · 검색 */}
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-6">
           <button
@@ -231,6 +224,7 @@ export function App() {
 
         {/* 시장: 추천 · 증시 현황. 언마운트하지 않고 hidden으로만 숨겨서 다시 돌아오면 바로 보임 */}
         <div hidden={view !== 'market'} className="space-y-4 sm:space-y-6">
+          <MarketClock />
           <RankingBoard active={view === 'market'} onSelectStock={setSelectedStock} priceBand={priceBand} onPriceBand={setPriceBand} />
           <MarketDashboard />
         </div>

@@ -157,6 +157,16 @@ export function fetchKisStatus(signal) {
 }
 
 /** 내가 직접 입력한 보유 종목(예: 토스증권)과 평가손익 */
+/** 내 종목 점검: 실계좌 + 직접 입력 종목을 합친 숫자·살펴볼 점·종목별 의견 (AI 없이 계산) */
+export function fetchPortfolioReview(signal) {
+  return getJson('/api/portfolio/review', {}, signal);
+}
+
+/** 내 종목 점검의 AI 요약 (한도에 걸리면 계산 결과를 정리한 글로 대신 오고 ai:false) */
+export function fetchPortfolioSummary(signal) {
+  return getJson('/api/portfolio/review/summary', {}, signal);
+}
+
 export function fetchManualHoldings(signal) {
   return getJson('/api/manual/holdings', {}, signal);
 }

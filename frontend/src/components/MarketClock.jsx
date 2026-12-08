@@ -4,10 +4,6 @@ import { fetchMarketClock } from '../api';
 
 const REFRESH_MS = 60 * 1000;
 
-const kstDate = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
-const kstTime = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-const nyTime = new Intl.DateTimeFormat('ko-KR', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' });
-
 // 남은 시간 → '2시간 13분 05초' / '1일 10시간 20분'
 function formatLeft(ms) {
   if (ms <= 0) return '곧';
@@ -30,38 +26,44 @@ const BADGE = {
   holiday: 'bg-slate-100 text-slate-700 border-slate-200',
 };
 
-function MarketChip({ m, now }) {
+function MarketCard({ m, now }) {
   const left = new Date(m.target_at).getTime() - now;
   const s = m.session;
   const isOpen = m.status === 'open';
-  const flag = m.market === 'KR' ? '한국' : '미국';
+  const country = m.market === 'KR' ? '한국' : '미국';
   const what = m.target_kind === 'close' ? '마감까지' : '개장까지';
-  // 자세한 정규장 시간·주의사항은 마우스를 올리면 보이는 설명으로
+  const hours = `${s.is_today ? '오늘' : s.day_label} ${s.open_local}–${s.close_local}`;
+  const kstHours = m.market === 'US' ? `한국시간 ${s.open_kst} – ${s.close_kst}` : null;
   const notes = [
-    `${s.is_today ? '오늘 정규장' : `다음 개장 ${s.day_label}`} ${s.open_local}–${s.close_local}${m.market === 'US' ? ` (${s.tz_label})` : ''}`,
-    m.market === 'US' ? `한국 시간 ${s.kst_day_label} ${s.open_kst} – 다음 날 ${s.close_kst}` : null,
     s.early_close ? `${s.early_close}: 13:00 조기 폐장` : null,
     s.late_open ? '새해 첫 거래일: 10:00 개장' : null,
     m.live_mismatch ? `실시간 확인 결과(${m.live_status})가 일정과 달라요` : null,
-  ].filter(Boolean).join('\n');
-  const warn = s.early_close || s.late_open || m.live_mismatch;
+  ].filter(Boolean);
 
   return (
-    <li title={notes} role="timer" aria-label={`${m.name} ${m.label}, ${what} ${formatLeft(left)}. ${notes}`}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs">
-      <span aria-hidden="true" className="font-bold text-slate-700">{flag}</span>
-      <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 font-bold ${BADGE[m.status] || BADGE.closed}`}>
-        {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
-        {m.label}
-      </span>
-      <span className="text-slate-500">{what}</span>
-      <span className={`font-bold tabular-nums ${isOpen ? 'text-emerald-700' : 'text-slate-800'}`}>{formatLeft(left)}</span>
-      {warn && <TriangleAlert size={13} className="text-amber-600" aria-hidden="true" />}
+    <li role="timer" aria-label={`${country} 증시 ${m.label}, ${what} ${formatLeft(left)}. 정규장 ${hours}${kstHours ? `, ${kstHours}` : ''}. ${notes.join('. ')}`}
+        className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:min-w-[10.5rem]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-bold text-slate-900">{country}</span>
+        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${BADGE[m.status] || BADGE.closed}`}>
+          {isOpen && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />}
+          {m.label}
+        </span>
+      </div>
+      <p className="mt-1.5 text-[11px] text-slate-500">{what}</p>
+      <p className={`text-base font-bold leading-tight tabular-nums sm:text-lg ${isOpen ? 'text-emerald-700' : 'text-slate-900'}`}>{formatLeft(left)}</p>
+      <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+        {hours}
+        {kstHours && <span className="block">{kstHours}</span>}
+        {notes.map((n) => (
+          <span key={n} className="mt-0.5 flex items-center gap-1 text-amber-700"><TriangleAlert size={11} aria-hidden="true" className="shrink-0" />{n}</span>
+        ))}
+      </p>
     </li>
   );
 }
 
-/** 홈 화면: 현재 시각 + 한국·미국 장 상태와 카운트다운 */
+/** 한국·미국 증시 상태와 개장·마감 카운트다운 (현재 시각은 보여주지 않음) */
 export function MarketClock() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -101,21 +103,18 @@ export function MarketClock() {
     return () => clearTimeout(t);
   }, [crossed, load]);
 
-  const nowDate = new Date(now);
   return (
-    <section aria-label="현재 시각과 증시 개장 시간" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="inline-flex shrink-0 items-baseline gap-1.5 px-1 text-xs text-slate-500 tabular-nums">
-        <span className="font-bold text-slate-900">{kstTime.format(nowDate)}</span>
-        <span>{kstDate.format(nowDate)} · 뉴욕 {nyTime.format(nowDate)}</span>
-      </p>
+    <section aria-label="한국·미국 증시 개장 시간">
       {data?.markets ? (
-        <ul className="contents">
-          {data.markets.map((m) => <MarketChip key={m.market} m={m} now={now} />)}
+        <ul className="grid grid-cols-2 gap-2">
+          {data.markets.map((m) => <MarketCard key={m.market} m={m} now={now} />)}
         </ul>
       ) : error ? (
         <p role="alert" className="text-xs text-slate-600">장 시간 정보를 불러오지 못했어요.</p>
       ) : (
-        <span className="h-6 w-56 rounded-full bg-slate-100 animate-pulse" aria-hidden="true" />
+        <div className="grid grid-cols-2 gap-2" aria-hidden="true">
+          <div className="h-[6.5rem] animate-pulse rounded-xl bg-slate-100" /><div className="h-[6.5rem] animate-pulse rounded-xl bg-slate-100" />
+        </div>
       )}
     </section>
   );

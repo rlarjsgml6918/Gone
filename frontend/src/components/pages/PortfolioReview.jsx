@@ -1,0 +1,161 @@
+import React, { useState } from 'react';
+import { fetchPortfolioReview, fetchPortfolioSummary } from '../../api';
+import { useLivePoll } from '../../utils/useLivePoll';
+
+const won = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ko-KR')}원`);
+const pct = (n, d = 1) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(d)}%`);
+// 국내 관례: 이익 빨강, 손실 파랑
+const tone = (n) => (n > 0 ? 'text-up-600' : n < 0 ? 'text-down-600' : 'text-slate-700');
+
+const LEVEL = {
+  watch: { dot: 'bg-amber-500', tag: '살펴볼 점' },
+  info: { dot: 'bg-slate-400', tag: '참고' },
+  good: { dot: 'bg-emerald-500', tag: '좋은 점' },
+};
+const STANCE_CHIP = {
+  good: 'bg-emerald-50 text-emerald-700',
+  neutral: 'bg-slate-100 text-slate-700',
+  warn: 'bg-amber-50 text-amber-800',
+  bad: 'bg-red-50 text-red-700',
+};
+const BAR_SHADES = ['bg-blue-600', 'bg-blue-500', 'bg-blue-400', 'bg-blue-300', 'bg-slate-300'];
+
+function WeightBar({ positions }) {
+  const rows = positions.filter((p) => p.weight != null);
+  if (!rows.length) return null;
+  return (
+    <div>
+      <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img"
+           aria-label={`종목 비중: ${rows.map((p) => `${p.name} ${p.weight.toFixed(0)}%`).join(', ')}`}>
+        {rows.map((p, i) => (
+          <div key={p.ticker} className={`${BAR_SHADES[Math.min(i, BAR_SHADES.length - 1)]} border-r border-white last:border-r-0`} style={{ width: `${p.weight}%` }} />
+        ))}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+        {rows.map((p, i) => (
+          <li key={p.ticker} className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-sm ${BAR_SHADES[Math.min(i, BAR_SHADES.length - 1)]}`} aria-hidden="true" />
+            {p.name} <span className="tabular-nums">{p.weight.toFixed(0)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function StockRow({ p, onSelectStock }) {
+  const [open, setOpen] = useState(false);
+  const hasMore = (p.reasons?.length || 0) + (p.notes?.length || 0) > 0;
+  return (
+    <li className="py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <button type="button" onClick={() => onSelectStock({ ticker: p.ticker, name: p.name })}
+                  className="cursor-pointer truncate text-left text-sm font-bold text-slate-900 hover:text-violet-300 hover:underline">{p.name}</button>
+          <p className="mt-0.5 text-xs tabular-nums text-slate-500">
+            비중 {p.weight == null ? '—' : `${p.weight.toFixed(0)}%`} · {won(p.value_krw)}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className={`text-sm font-semibold tabular-nums ${tone(p.pnl_rate)}`}>{pct(p.pnl_rate)}</p>
+          {p.label && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${STANCE_CHIP[p.tone] || STANCE_CHIP.neutral}`}>{p.label}</span>}
+        </div>
+      </div>
+      {hasMore && (
+        <>
+          <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+                  className="mt-1.5 cursor-pointer text-xs font-semibold text-slate-500 hover:text-slate-900">
+            {open ? '근거 접기' : '왜 이렇게 봤나요?'}
+          </button>
+          {open && (
+            <ul className="mt-1.5 space-y-1 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+              {p.reasons.map((r) => <li key={r}>· {r}</li>)}
+              {p.notes.map((n) => <li key={n} className="font-semibold text-slate-900">· {n}</li>)}
+            </ul>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
+function AiSummary() {
+  const [state, setState] = useState({ status: 'idle' });
+  const ask = () => {
+    setState({ status: 'loading' });
+    fetchPortfolioSummary()
+      .then((d) => setState({ status: 'done', ...d }))
+      .catch((e) => setState({ status: 'error', message: e.message }));
+  };
+  return (
+    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-bold text-slate-900">한눈에 정리</p>
+        <button type="button" onClick={ask} disabled={state.status === 'loading'}
+                className="cursor-pointer rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+          {state.status === 'loading' ? '정리하는 중…' : state.status === 'idle' ? 'AI에게 물어보기' : '다시 물어보기'}
+        </button>
+      </div>
+      {state.status === 'idle' && <p className="mt-2 text-xs text-slate-500">위 숫자들을 AI가 쉬운 말로 정리해 줘요. 누르기 전에는 AI를 쓰지 않아요.</p>}
+      {state.status === 'error' && <p role="alert" className="mt-2 text-sm text-red-700">{state.message}</p>}
+      {state.status === 'done' && (
+        <div className="mt-2" role="status">
+          <p className="text-sm leading-relaxed text-slate-800">{state.summary}</p>
+          <p className="mt-2 text-xs text-slate-500">{state.ai ? 'AI가 위 계산 결과를 바탕으로 정리했어요.' : state.note || 'AI 없이 계산 결과만 정리했어요.'}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 내 종목 점검: 실계좌 + 직접 입력 종목을 합쳐서 비중·손익·살펴볼 점을 보여줘요. 사라·팔라는 말은 하지 않는 참고용이에요 */
+export function PortfolioReview({ onSelectStock }) {
+  const { data: d, error } = useLivePoll((signal) => fetchPortfolioReview(signal), 0, []);
+
+  if (error) return <p role="alert" className="mt-6 text-sm text-slate-600">내 종목 점검을 불러오지 못했어요.</p>;
+  if (!d) return <div className="mt-6 h-40 animate-pulse rounded-xl bg-slate-100" aria-hidden="true" />;
+  if (d.empty) return null;
+
+  const f = d.facts;
+  return (
+    <section aria-labelledby="review-title" className="mt-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <h3 id="review-title" className="text-base font-bold text-slate-900">내 종목 점검</h3>
+      <p className="mt-0.5 text-xs text-slate-500">실계좌와 직접 입력한 종목을 합쳐서 봤어요 · {d.generated_at} 기준 · 참고용이에요</p>
+
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div><dt className="text-xs text-slate-500">종목 수</dt><dd className="text-sm font-bold tabular-nums text-slate-900">{f.count}개</dd></div>
+        <div><dt className="text-xs text-slate-500">평가금액 합계</dt><dd className="text-sm font-bold tabular-nums text-slate-900">{won(f.total_value)}</dd></div>
+        <div className="col-span-2 sm:col-span-1">
+          <dt className="text-xs text-slate-500">전체 손익</dt>
+          <dd className={`text-sm font-bold tabular-nums ${tone(f.pnl)}`}>{won(f.pnl)} ({pct(f.pnl_rate)})</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4"><WeightBar positions={d.positions} /></div>
+
+      {d.checkpoints.length > 0 && (
+        <ul className="mt-5 space-y-3">
+          {d.checkpoints.map((c) => {
+            const lv = LEVEL[c.level] || LEVEL.info;
+            return (
+              <li key={c.id} className="flex gap-2.5">
+                <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${lv.dot}`} aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900"><span className="sr-only">{lv.tag}: </span>{c.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{c.detail}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <ul className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
+        {d.positions.map((p) => <StockRow key={p.ticker} p={p} onSelectStock={onSelectStock} />)}
+      </ul>
+
+      <AiSummary />
+      <p className="mt-3 text-xs text-slate-500">숫자는 모두 컴퓨터가 계산했고 AI는 정리만 해요. 사고팔라는 조언이나 가격 예측이 아니고, 투자 판단과 책임은 본인에게 있어요.</p>
+    </section>
+  );
+}

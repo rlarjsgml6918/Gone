@@ -1171,32 +1171,33 @@ async def _sim_news_summaries(items: list) -> dict:
     return detail_cache.set(key, out, TTL_SIM_SUMMARY) if out else {}
 
 
+async def _advice_for(p: dict) -> dict:
+    """보유 종목 한 개의 점검 의견 (p: ticker·name·market·pnl_rate가 있는 딕셔너리). 차트·뉴스는 캐시"""
+    mk = p["market"]
+    try:
+        candles = await _cached(("mini", p["ticker"], 90), TTL_CHART, chart_candles, p["ticker"], mk, 90)
+    except Exception:
+        candles = []
+    try:
+        news = await _cached_async(("sim-news", p["ticker"]), TTL_SIM_NEWS, lambda: get_stock_news(p["name"], p["ticker"], count=8))
+    except Exception:
+        news = []
+    closes = [c["c"] for c in candles]
+    tones = [classify_headline(n["title"]) for n in news]
+    verdict = sim.judge(p, closes, tones, _rsi(closes) if len(closes) >= 15 else None)
+    return {"ticker": p["ticker"], "name": p["name"], "market": mk, "pnl_rate": p["pnl_rate"], **verdict,
+            "news": [{**{k: n.get(k) for k in ("title", "source", "published_at", "url")}, "tone": t}
+                     for n, t in zip(news[:6], tones[:6])],
+            "news_counts": {"positive": tones.count("positive"), "negative": tones.count("negative"), "total": len(tones)}}
+
+
 async def _sim_advice_items() -> list:
     """보유 종목마다 최근 뉴스와 가격 흐름으로 점검한 의견 (규칙 기반, AI 호출 없음 — 뉴스·차트는 캐시)"""
     acct = sim.load_account()
     if not acct["positions"]:
         return []
     view, _ = await _sim_view(acct)
-
-    async def one(p):
-        mk = p["market"]
-        try:
-            candles = await _cached(("mini", p["ticker"], 90), TTL_CHART, chart_candles, p["ticker"], mk, 90)
-        except Exception:
-            candles = []
-        try:
-            news = await _cached_async(("sim-news", p["ticker"]), TTL_SIM_NEWS, lambda: get_stock_news(p["name"], p["ticker"], count=8))
-        except Exception:
-            news = []
-        closes = [c["c"] for c in candles]
-        tones = [classify_headline(n["title"]) for n in news]
-        verdict = sim.judge(p, closes, tones, _rsi(closes) if len(closes) >= 15 else None)
-        return {"ticker": p["ticker"], "name": p["name"], "market": mk, "pnl_rate": p["pnl_rate"], **verdict,
-                "news": [{**{k: n.get(k) for k in ("title", "source", "published_at", "url")}, "tone": t}
-                         for n, t in zip(news[:6], tones[:6])],
-                "news_counts": {"positive": tones.count("positive"), "negative": tones.count("negative"), "total": len(tones)}}
-
-    return list(await asyncio.gather(*(one(p) for p in view["positions"])))
+    return list(await asyncio.gather(*(_advice_for(p) for p in view["positions"])))
 
 
 @app.get("/api/sim/advice")
@@ -1529,6 +1530,71 @@ async def manual_holdings_delete(ticker: str):
         _mh.save(_mh.remove(_mh.load(), ticker))
     return await _manual_view(_mh.load())
 
+
+# ───────────────────────────── 내 종목 점검 (실계좌 + 직접 입력 합산, 조회·참고용) ─────────────────────────────
+import portfolio_review as _pr
+
+TTL_REVIEW_SUMMARY = 1800
+
+
+async def _review_data() -> dict:
+    """한국투자증권 실계좌와 직접 입력한 종목을 합쳐 숫자(비중·손익)와 살펴볼 점을 계산. 종목별 의견은 simulator.judge(규칙)"""
+    kis_pos, cash = [], None
+    if _kis.configured().get("real"):
+        try:
+            bal = await _cached(("kis-balance", "real"), TTL_KIS_BALANCE, _kis.fetch_balance, "real")
+            kis_pos = bal.get("positions") or []
+            if kis_pos:   # 한투에 종목이 없으면 예수금 0은 '현금 없음'이 아니라 '다른 증권사 계좌를 쓴다'는 뜻일 수 있어 빼 둠
+                cash = (bal.get("summary") or {}).get("cash")
+        except Exception as e:
+            print(f"⚠️ 내 종목 점검: KIS 잔고 조회 실패({type(e).__name__})")
+    manual_pos = (await _manual_view(_mh.load()))["positions"]
+    positions = _pr.merge_positions(kis_pos, manual_pos)
+    if not positions:
+        return {"empty": True}
+    facts = _pr.portfolio_facts(positions, cash)
+    advice = await asyncio.gather(*(_advice_for(p) for p in positions if p.get("pnl_rate") is not None))
+    by_ticker = {a["ticker"]: a for a in advice}
+    rows = []
+    for p in positions:
+        a = by_ticker.get(p["ticker"])
+        rows.append({**p, "stance": a["stance"] if a else None, "label": a["label"] if a else None, "tone": a["tone"] if a else None,
+                     "reasons": a["reasons"] if a else [], "notes": a["notes"] if a else [],
+                     "news_counts": a["news_counts"] if a else None})
+    return {"empty": False, "positions": rows, "facts": facts, "checkpoints": _pr.checkpoints(facts)}
+
+
+@app.get("/api/portfolio/review")
+async def portfolio_review():
+    """내 종목 점검: 합산 숫자, 살펴볼 점, 종목별 의견. AI 없이 계산 (참고용이며 투자 자문이 아님)"""
+    data = await _review_data()
+    return {**data, "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+@app.get("/api/portfolio/review/summary")
+async def portfolio_review_summary():
+    """내 종목 점검의 AI 요약. 한도에 걸리거나 실패하면 같은 계산 결과를 그대로 정리한 글로 대신함"""
+    data = await _review_data()
+    if data["empty"]:
+        return {"summary": "점검할 종목이 아직 없어요.", "ai": False}
+    facts, checks = data["facts"], data["checkpoints"]
+    items = {r["ticker"]: {**r, "reasons": r["reasons"] or []} for r in data["positions"] if r["label"]}
+    prompt = _pr.build_prompt(facts, checks, items)
+    key = ("review-summary", prompt)
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    try:
+        text = (await call_groq(_pr.SUMMARY_SYSTEM, prompt, max_tokens=500, temperature=0.3, json_mode=False)).strip()
+        if not text:
+            raise RuntimeError("빈 응답")
+        return detail_cache.set(key, {"summary": text, "ai": True}, TTL_REVIEW_SUMMARY)
+    except Exception as e:
+        print(f"⚠️ 내 종목 점검 AI 요약 실패: {e}")
+        limited = "(TPD)" in str(e) or "tokens per day" in str(e)
+        reason = ("AI 무료 사용량(하루 한도)을 거의 다 써서 계산 결과로 대신 정리했어요." if limited
+                  else "지금은 AI가 답하지 못해서 계산 결과로 대신 정리했어요.")
+        return {"summary": _pr.fallback_summary(facts, checks), "ai": False, "note": reason}
 
 
 # ───────────────────────────── 접속 보안 (폰 등 다른 기기에서 쓸 때) ─────────────────────────────

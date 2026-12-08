@@ -3,6 +3,7 @@ import { fetchKisBalance, fetchKisStatus } from '../../api';
 import { useLivePoll } from '../../utils/useLivePoll';
 import { EmptyState, PageHeader } from './PageHeader';
 import { ManualHoldings } from './ManualHoldings';
+import { PortfolioReview } from './PortfolioReview';
 import { StatStrip } from '../StatStrip';
 
 const won = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ko-KR')}원`);
@@ -115,6 +116,7 @@ export function KisPage({ onSelectStock }) {
         </>
       )}
 
+      <PortfolioReview onSelectStock={onSelectStock} />
       <ManualHoldings onSelectStock={onSelectStock} />
     </section>
   );

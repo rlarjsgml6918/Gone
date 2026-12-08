@@ -121,11 +121,15 @@ export function ManualHoldings({ onSelectStock }) {
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3 id="mh-title" className="text-xl font-bold text-slate-900">토스증권 등 직접 입력한 보유 종목</h3>
-          <p className="mt-1 text-sm text-slate-600">자동 연동이 안 되는 증권사는 종목, 수량, 평균 매입가를 직접 넣어요. 이 PC에만 저장돼요.</p>
+          <p className="mt-1 hidden text-sm text-slate-600 sm:block">자동 연동이 안 되는 증권사는 종목, 수량, 평균 매입가를 직접 넣어요. 이 PC에만 저장돼요.</p>
         </div>
         {!form && <button type="button" onClick={() => setForm({})} className="cursor-pointer rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ 보유 종목 추가</button>}
       </div>
-      <p role="note" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      <details className="mb-3 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900 sm:hidden">
+        <summary className="cursor-pointer font-semibold">입력한 값 그대로 계산해요 (안내)</summary>
+        <p className="mt-1">직접 입력한 숫자 그대로 계산한 값이라 실제 증권사 잔고와 다를 수 있어요. 미국 종목의 원화 원가는 지금 환율로 환산한 근사값이에요.</p>
+      </details>
+      <p role="note" className="mb-3 hidden rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 sm:block">
         직접 입력한 숫자 그대로 계산한 값이라 실제 증권사 잔고와 다를 수 있어요. 미국 종목의 원화 원가는 지금 환율로 환산한 근사값이에요.
       </p>
 
