@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 import yfinance as yf
 
+from us_names_ko import korean_name
+
 NAVER_M = "https://m.stock.naver.com/api"
 NAVER_CHART = "https://api.stock.naver.com/chart/domestic/item"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
@@ -99,7 +101,7 @@ def us_row(q: dict, fx: float) -> dict | None:
     vol = q.get("regularMarketVolume") or 0
     cap = q.get("marketCap") or 0
     return {
-        "ticker": sym, "name": q.get("shortName") or q.get("longName") or sym, "market": "US",
+        "ticker": sym, "name": korean_name(sym, q.get("shortName") or q.get("longName") or sym), "market": "US",
         "exchange": q.get("fullExchangeName") or "US", "is_etf": q.get("quoteType") == "ETF",
         "price": float(price), "price_text": f"${price:,.2f}", "change": q.get("regularMarketChange"),
         "change_rate": q.get("regularMarketChangePercent"), "volume": vol,

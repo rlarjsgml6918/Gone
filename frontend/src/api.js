@@ -31,6 +31,11 @@ export function fetchMarketClock(signal) {
   return getJson('/api/market/clock', {}, signal);
 }
 
+/** 홈 화면 맨 위: 코스피·코스닥·나스닥·원/달러 한 줄 카드 */
+export function fetchMarketIndices(signal) {
+  return getJson('/api/market/indices', {}, signal);
+}
+
 /** 홈 화면: AI가 최근 뉴스로 고른 오늘의 추천 종목 (근거 기사 포함) */
 export function fetchTodayPicks(styles, signal) {
   return getJson('/api/today-picks', { styles: (styles || []).join(',') }, signal);

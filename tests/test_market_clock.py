@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from market_clock import ET, KST, market_state, session  # noqa: E402
+from market_clock import ET, KST, market_state, parse_index, session  # noqa: E402
 
 
 def kst(y, mo, d, h, mi=0):
@@ -86,6 +86,17 @@ class UsTest(unittest.TestCase):
         # 한국 시간 화요일 00:30 = 뉴욕 월요일 10:30 → 장중
         s = market_state("US", kst(2026, 12, 1, 0, 30))
         self.assertEqual(s["status"], "open")
+
+
+class IndexParseTest(unittest.TestCase):
+    def test_parses_naver_index_response(self):
+        d = {"closePrice": "5,271.76", "compareToPreviousClosePrice": "-56.65", "fluctuationsRatio": "-1.06"}
+        r = parse_index(d, "KOSPI", "코스피")
+        self.assertEqual((r["price"], r["change"], r["change_rate"]), (5271.76, -56.65, -1.06))
+
+    def test_missing_or_broken_values_become_none(self):
+        for bad in ({}, {"closePrice": "abc", "compareToPreviousClosePrice": "1", "fluctuationsRatio": "1"}, None):
+            self.assertIsNone(parse_index(bad or {}, "KOSPI", "코스피")["price"])
 
 
 if __name__ == "__main__":

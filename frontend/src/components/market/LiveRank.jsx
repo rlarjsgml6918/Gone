@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { fetchRank } from '../../api';
 import { useLivePoll } from '../../utils/useLivePoll';
 import { scaleInterval, useSettings } from '../../utils/settings';
@@ -12,6 +12,15 @@ const SORT_TABS = [['value', '거래대금'], ['volume', '거래량'], ['up', '�
 
 const chip = (on) =>
   `shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${on ? 'bg-slate-300 text-slate-900' : 'text-slate-500 hover:text-slate-900'}`;
+
+// 마지막으로 받은 순위를 기억해 두었다가, 다음에 열 때 새 값이 올 때까지 바로 보여줌 (빈 표 대신)
+const LAST_KEY = 'gsv.rank.last';
+const readLast = (key) => {
+  try {
+    const o = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+    return o && o.key === key ? o.data : null;
+  } catch { return null; }
+};
 
 export function RateText({ rate, className = '' }) {
   if (rate == null || Number.isNaN(rate)) return <span className={`text-slate-500 ${className}`}>—</span>;
@@ -40,7 +49,13 @@ export function LiveRank({ onSelectStock }) {
   const { data, loading, error, at } = useLivePoll(fetcher, POLL_MS, [sort, market, etf]);
   const { refresh } = useSettings();
   const every = scaleInterval(POLL_MS, refresh);   // 화면에 보이는 갱신 주기 문구용
-  const items = data?.items ?? [];
+  const cacheKey = `${sort}|${market}|${etf}`;
+  const [first] = useState(() => ({ key: cacheKey, data: readLast(cacheKey) }));   // 처음 열 때 한 번만 읽음
+  useEffect(() => {
+    if (!data?.items) return;
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({ key: cacheKey, data: { items: data.items } })); } catch { /* 저장 공간이 없으면 건너뜀 */ }
+  }, [data, cacheKey]);
+  const items = (data ?? (first.key === cacheKey ? first.data : null))?.items ?? [];   // 새 값이 오기 전에는 지난번 값을 보여줌
   const visible = expanded ? items : items.slice(0, PREVIEW_COUNT);
   const flash = data?.flash ?? {};
 

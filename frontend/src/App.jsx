@@ -13,6 +13,7 @@ import { SimulatorPage } from './components/pages/SimulatorPage';
 import { PriceBandFilter } from './components/PriceBandFilter';
 import { BottomTabBar, MainNav, MobileMenu } from './components/MainNav';
 import { MarketClock } from './components/MarketClock';
+import { IndexStrip } from './components/IndexStrip';
 import { WatchlistPage } from './components/pages/WatchlistPage';
 import { NewsPage } from './components/pages/NewsPage';
 import { EducationPage } from './components/pages/EducationPage';
@@ -224,6 +225,7 @@ export function App() {
 
         {/* 시장: 추천 · 증시 현황. 언마운트하지 않고 hidden으로만 숨겨서 다시 돌아오면 바로 보임 */}
         <div hidden={view !== 'market'} className="space-y-4 sm:space-y-6">
+          <IndexStrip />
           <MarketClock />
           <RankingBoard active={view === 'market'} onSelectStock={setSelectedStock} priceBand={priceBand} onPriceBand={setPriceBand} />
           <MarketDashboard />

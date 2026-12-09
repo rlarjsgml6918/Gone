@@ -53,7 +53,8 @@ async def lifespan(_app):
     # 서버가 뜨자마자 메인 대시보드 데이터를 미리 계산해 두어 첫 화면을 빠르게
     tasks = [asyncio.create_task(market_overview()), asyncio.create_task(congress_trades_api()),
              asyncio.create_task(famous_investors_api()), asyncio.create_task(screen_result_api("small-growth")),
-             asyncio.create_task(flows_api())]   # 주식 카테고리 대상 종목 지표와 수급도 미리 계산
+             asyncio.create_task(flows_api()),   # 주식 카테고리 대상 종목 지표와 수급도 미리 계산
+             asyncio.create_task(rank_api()), asyncio.create_task(market_indices_api())]   # 첫 화면의 순위·지수도 미리
     yield
     for task in tasks:
         task.cancel()
@@ -567,9 +568,20 @@ async def today_picks(styles: str = ""):
 # ──────────────────────────────────────────────────────────────
 # 홈 화면: 한국·미국 장 시간 (market_clock.py)
 # ──────────────────────────────────────────────────────────────
-from market_clock import get_market_clock
+from market_clock import get_market_clock, get_market_indices
 
 TTL_CLOCK = 60   # 실시간 장 상태는 1분마다 다시 확인 (카운트다운은 화면에서 매초 계산)
+
+
+@app.get("/api/market/indices")
+async def market_indices_api():
+    """시장 홈 맨 위 한 줄 카드: 코스피·코스닥·나스닥 + 원/달러 환율 (환율은 대시보드가 쓰는 캐시를 그대로 씀)"""
+    idx, fx = await asyncio.gather(_market_part("indices", get_market_indices, ttl=TTL_CLOCK), _market_part("fx", get_exchange_rates))
+    usd = next((r for r in (fx.get("data") or []) if r.get("key") == "USD"), None)
+    items = list(idx.get("data") or [])
+    if usd:
+        items.append({"key": "USD", "name": "원/달러", "price": usd["price"], "change": usd["change"], "change_rate": usd["change_rate"]})
+    return {"items": items, "stale": bool(idx.get("stale"))}
 
 
 @app.get("/api/market/clock")

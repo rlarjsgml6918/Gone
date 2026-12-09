@@ -166,6 +166,40 @@ def live_status(market: str):
         return None
 
 
+# 시장 홈 맨 위 지수 카드: (키, 이름, 네이버 주소). 환율은 따로 받는 환율 값을 합쳐서 씀
+INDEXES = [
+    ("KOSPI", "코스피", "https://m.stock.naver.com/api/index/KOSPI/basic"),
+    ("KOSDAQ", "코스닥", "https://m.stock.naver.com/api/index/KOSDAQ/basic"),
+    ("NASDAQ", "나스닥", "https://api.stock.naver.com/index/.IXIC/basic"),
+]
+
+
+def parse_index(d: dict, key: str, name: str) -> dict:
+    """네이버 지수 응답 → {key, name, price, change, change_rate}. 값이 없거나 이상하면 price=None"""
+    def num(s):
+        return float(str(s).replace(",", ""))
+    try:
+        return {"key": key, "name": name, "price": num(d["closePrice"]), "change": num(d["compareToPreviousClosePrice"]),
+                "change_rate": num(d["fluctuationsRatio"])}
+    except (KeyError, TypeError, ValueError):
+        return {"key": key, "name": name, "price": None, "change": None, "change_rate": None}
+
+
+def get_market_indices() -> list:
+    out = []
+    for key, name, url in INDEXES:
+        item = parse_index({}, key, name)
+        for attempt in (1, 2):                   # 서버가 막 켜져 요청이 몰릴 때 한 번 실패해도 바로 한 번 더 시도 (실패 값이 1분 동안 남지 않게)
+            try:
+                item = parse_index(requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).json(), key, name)
+                if item["price"] is not None:
+                    break
+            except Exception as e:
+                print(f"⚠️ 지수 조회 실패({key}, {attempt}번째): {e}")
+        out.append(item)
+    return out
+
+
 def get_market_clock() -> dict:
     now = dt.datetime.now(dt.timezone.utc)
     out = {"server_now": now.isoformat(), "markets": []}
