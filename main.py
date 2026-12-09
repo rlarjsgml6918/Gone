@@ -278,13 +278,18 @@ async def _related_section(target: dict) -> list:
 
 async def _news_section(target: dict) -> dict:
     articles = await get_stock_news(target["ko_name"], target["code"])
-    summary = None
+    summary, note = None, None
     if articles:
         try:
             summary = await summarize_stock_news(target["display_name"], articles)
         except Exception as e:
             print(f"⚠️ 뉴스 요약 실패: {e}")
-    return {"news_summary": summary, "articles": articles}
+            limited = "(TPD)" in str(e) or "tokens per day" in str(e)
+            note = ("AI 무료 사용량(하루 한도)을 다 써서 지금은 요약하지 못했어요. 아래 기사 제목을 직접 확인해 주세요."
+                    if limited else "지금은 AI가 요약하지 못했어요. 아래 기사 제목을 직접 확인해 주세요.")
+        if summary is None and note is None:
+            note = "지금은 AI가 요약하지 못했어요. 아래 기사 제목을 직접 확인해 주세요."
+    return {"news_summary": summary, "news_summary_note": note, "articles": articles}
 
 
 async def _insights_section(target: dict) -> dict:
@@ -300,7 +305,7 @@ async def _insights_section(target: dict) -> dict:
 
     async def load_news():
         result = await _news_section(target)
-        if result["articles"]:
+        if result["articles"] and result["news_summary"]:   # 요약이 실패한 결과는 저장하지 않아 다음에 다시 시도
             detail_cache.set(news_key, result, TTL_INSIGHTS)
         return result
 

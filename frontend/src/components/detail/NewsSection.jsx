@@ -1,7 +1,7 @@
 import React from 'react';
 import { SkeletonBlock } from './Skeleton';
 
-export function NewsSummary({ summary, loading }) {
+export function NewsSummary({ summary, note, hasArticles, loading }) {
   const lines = (summary || '').split('\n').map((l) => l.trim()).filter(Boolean);
   return (
     <section className="rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white p-5 border border-slate-700">
@@ -19,7 +19,9 @@ export function NewsSummary({ summary, loading }) {
       )}
 
       {!loading && lines.length === 0 && (
-        <p className="text-slate-400 text-sm">요약할 최신 기사가 없습니다.</p>
+        <p className="text-slate-400 text-sm">
+          {note || (hasArticles ? '지금은 AI가 요약하지 못했어요. 아래 기사 제목을 직접 확인해 주세요.' : '요약할 최신 기사가 없습니다.')}
+        </p>
       )}
 
       {!loading && lines.length > 0 && (

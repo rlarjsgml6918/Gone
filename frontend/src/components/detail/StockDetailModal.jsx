@@ -333,7 +333,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
               </div>
             ) : (
               <>
-                <NewsSummary summary={ins?.news_summary} loading={insightsLoading} />
+                <NewsSummary summary={ins?.news_summary} note={ins?.news_summary_note} hasArticles={ins?.articles?.length > 0} loading={insightsLoading} />
                 <ArticleList articles={ins?.articles} loading={insightsLoading} />
               </>
             )}
