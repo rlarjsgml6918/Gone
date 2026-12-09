@@ -260,7 +260,7 @@ async function exportBackup() {
   const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), browser: local, manualHoldings: manual }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `geonis-stock-vibe-백업-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `Gone-백업-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 INDEX_URL = "https://disclosures-clerk.house.gov/public_disc/financial-pdfs/%d%s.zip"
 PTR_URL = "https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/%d/%s.pdf"
 FD_URL = "https://disclosures-clerk.house.gov/public_disc/financial-pdfs/%d/%s.pdf"
-UA = "geonis-stock-vibe/1.0 (uses day-trader-skill trader-pelosi parser)"
+UA = "Gone/1.0 (uses day-trader-skill trader-pelosi parser)"
 FILING_TYPES = {
     "P": "Periodic Transaction Report", "O": "Annual report", "A": "Amendment",
     "C": "Candidate report", "X": "Extension", "T": "Termination report",

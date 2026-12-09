@@ -101,8 +101,8 @@ Gone은 국내·미국 주식을 보면서 **"왜 올랐는지, 지금 내 종�
 Windows 기준입니다. Python 3.11 이상과 Node.js가 필요합니다.
 
 ```powershell
-git clone https://github.com/rlarjsgml6918/Gun_stock.git
-cd Gun_stock
+git clone https://github.com/rlarjsgml6918/Gone.git
+cd Gone
 python -m venv venv
 venv\Scripts\pip install -r requirements.txt
 cd frontend; npm install; npm run build; cd ..
@@ -218,7 +218,7 @@ Claude Code에는 디자인 점검(impeccable), 한국어 문구의 AI 티 줄�
 - 앱 이름 Gone과 새 로고, 폰 홈 화면 아이콘
 - 투자 대가 도감(6분야 42명), 내 종목 점검(증권사 계좌 + 직접 입력 합산)
 
-전체 변경 기록은 [커밋 목록](https://github.com/rlarjsgml6918/Gun_stock/commits/main)에서 볼 수 있어요.
+전체 변경 기록은 [커밋 목록](https://github.com/rlarjsgml6918/Gone/commits/main)에서 볼 수 있어요.
 
 ## 자주 묻는 질문
 

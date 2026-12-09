@@ -10,7 +10,7 @@ if not api_key:
 
 req = urllib.request.Request(
     'https://api.groq.com/openai/v1/models',
-    headers={'Authorization': f'Bearer {api_key}', 'User-Agent': 'geonis-stock-vibe/1.0'}
+    headers={'Authorization': f'Bearer {api_key}', 'User-Agent': 'Gone/1.0'}
 )
 try:
     with urllib.request.urlopen(req) as response:

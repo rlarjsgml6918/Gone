@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 import requests
 
 # SEC는 자동 접속 시 연락처가 담긴 User-Agent를 요구합니다. 필요하면 .env의 SEC_USER_AGENT로 바꾸세요.
-SEC_UA = os.getenv("SEC_USER_AGENT", "geonis-stock-vibe research tool admin@example.com")
+SEC_UA = os.getenv("SEC_USER_AGENT", "Gone research tool admin@example.com")
 CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache", "13f")
 MAX_AGE_DAYS = 270          # 보고 기준일이 이보다 오래된 투자자는 제외 (공시 중단 등)
 CHANGE_THRESHOLD = 0.05     # 주식 수 ±5% 미만 변화는 '유지'로 봄
