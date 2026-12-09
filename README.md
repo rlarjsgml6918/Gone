@@ -53,6 +53,26 @@ Gone은 국내·미국 주식을 보면서 **"왜 올랐는지, 지금 내 종�
 
 <p align="center"><sub>시장 홈 · 종목 상세 · 투자 대가 헬퍼 · 폰 화면 (2026년 12월, 다크 테마)</sub></p>
 
+<details>
+<summary><b>화면 더 보기 (7장)</b></summary>
+
+<br />
+
+| 지금 뜨는 산업 | 외국인·기관 매매 동향 |
+| --- | --- |
+| <img src="docs/screenshots/hot-industries.png" alt="오늘 가장 많이 오른 국내 업종과 대표 종목" /> | <img src="docs/screenshots/investor-flows.png" alt="외국인·기관 순매수 상위 종목과 연속 매수 일수" /> |
+| **증시 현황 히트맵 · 실시간 환율** | **주식 카테고리 (스크리너)** |
+| <img src="docs/screenshots/market-dashboard.png" alt="업종별 히트맵과 환율 6종" /> | <img src="docs/screenshots/screener.png" alt="조건별 종목 고르기와 버핏 스타일 점검 결과" /> |
+| **점검 규칙 켜고 끄기** | **라이트 테마** |
+| <img src="docs/screenshots/style-rules.png" alt="15명의 투자 대가 규칙을 켜고 끄는 화면" /> | <img src="docs/screenshots/light-theme.png" alt="라이트 테마의 시장 홈" /> |
+
+<p align="center">
+  <b>AI 주식 헬퍼 (챗봇)</b><br />
+  <img src="docs/screenshots/chatbot.png" alt="AI 주식 헬퍼 대화창 첫 화면" width="320" />
+</p>
+
+</details>
+
 ## 이런 분께 맞아요
 
 - 증권사 앱 여러 개를 오가지 않고, 한 화면에서 내 종목과 시장을 보고 싶은 분
