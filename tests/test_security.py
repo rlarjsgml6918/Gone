@@ -119,6 +119,26 @@ class OriginTest(unittest.TestCase):
         self.assertFalse(sec.same_origin_ok("DELETE", "http://192.168.0.11:9999", "192.168.0.11:8000"))
 
 
+class LocalRequestTest(unittest.TestCase):
+    """이 PC에서 온 요청도 localhost 화면에서 온 것만 (DNS 리바인딩·다른 사이트의 몰래 요청 방지)"""
+
+    def test_normal_local_use(self):
+        self.assertTrue(sec.local_request_ok(None, "localhost:8000"))
+        self.assertTrue(sec.local_request_ok(None, "127.0.0.1:8000"))
+        self.assertTrue(sec.local_request_ok(None, "[::1]:8000"))
+        self.assertTrue(sec.local_request_ok("http://localhost:5173", "localhost:8000"))      # 개발할 때 화면 서버
+
+    def test_foreign_host_is_rejected(self):
+        self.assertFalse(sec.local_request_ok(None, "evil.example:8000"))                       # DNS 리바인딩
+        self.assertFalse(sec.local_request_ok(None, "localhost.evil.example"))
+        self.assertFalse(sec.local_request_ok(None, None))
+
+    def test_foreign_origin_is_rejected(self):
+        self.assertFalse(sec.local_request_ok("http://evil.example", "localhost:8000"))
+        self.assertFalse(sec.local_request_ok("null", "localhost:8000"))
+        self.assertFalse(sec.local_request_ok("http://localhost.evil.example", "localhost:8000"))
+
+
 class LimiterTest(unittest.TestCase):
     def test_login_lock_after_repeated_failures(self):
         lim = sec.LoginLimiter(max_fails=3, window_sec=100, lock_sec=50)

@@ -131,6 +131,30 @@ def decide_access(*, host: str | None, proxied: bool, path: str, authed: bool, c
     return (True, 200, "authed") if authed else (False, 401, "login_required")
 
 
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "::1")
+
+
+def _hostname(netloc: str | None) -> str:
+    n = (netloc or "").strip().lower()
+    return n.rsplit(":", 1)[0] if n.count(":") == 1 else n    # 포트 떼기 ([::1]:8000은 그대로 둠)
+
+
+def local_request_ok(origin: str | None, host: str | None) -> bool:
+    """이 PC에서 직접 온 요청도 '주소창에 localhost로 연 우리 화면'에서 온 것만 허용.
+    - Host가 localhost류가 아니면 거절: 악성 사이트가 자기 도메인을 127.0.0.1로 돌려 놓고(DNS 리바인딩) 계좌·보유 종목을 읽어 가는 것 방지
+    - Origin이 있는데 localhost가 아니면 거절: 아무 웹사이트가 reset 같은 요청을 몰래 보내는 것 방지"""
+    h = (host or "").strip().lower()
+    if _hostname(h) not in _LOCAL_HOSTS and not h.startswith("[::1]"):
+        return False
+    if not origin:
+        return True
+    try:
+        o = urlparse(origin)
+    except ValueError:
+        return False
+    return o.scheme in ("http", "https") and (_hostname(o.netloc) in _LOCAL_HOSTS or o.netloc.lower().startswith("[::1]"))
+
+
 def same_origin_ok(method: str, origin: str | None, host: str | None) -> bool:
     """로그인 쿠키로 값을 바꾸는 요청(POST 등)은, Origin이 있다면 이 서버 주소와 같아야 함 (다른 사이트가 몰래 요청하는 것 방지)"""
     if method.upper() in ("GET", "HEAD", "OPTIONS") or not origin:

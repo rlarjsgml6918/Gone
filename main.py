@@ -1041,7 +1041,7 @@ async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "a
 # 모의투자 시뮬레이터: 가상 계좌 200만원 · 매수/매도 · 손익 · 보유 종목 점검 (simulator.py)
 # ──────────────────────────────────────────────────────────────
 import simulator as sim
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from chart_signals import rsi as _rsi
 
 TTL_SIM_QUOTE = 8
@@ -1331,10 +1331,10 @@ def _chat_rows() -> list:
 
 
 class ChatIn(BaseModel):
-    message: str
-    history: list[dict] = []        # 이번 질문 이전의 대화 [{role, content}]
+    message: str = Field(max_length=4000)
+    history: list[dict] = Field(default=[], max_length=60)        # 이번 질문 이전의 대화 [{role, content}]. 개수 제한: 터무니없이 큰 요청으로 AI 사용량을 쓰는 것 방지
     use_my_data: bool = False       # 켜면 내 모의투자 보유 종목과 관심목록을 참고 자료로 함께 보냄 (AI 서비스로 전달됨)
-    watchlist: list[str] = []       # 관심목록 종목 이름들 (use_my_data일 때만 씀)
+    watchlist: list[str] = Field(default=[], max_length=100)       # 관심목록 종목 이름들 (use_my_data일 때만 씀)
 
 
 async def _chat_stock_facts(s: dict, fx: float) -> dict:
@@ -1678,7 +1678,11 @@ async def access_guard(request: Request, call_next):
         if reason != "login_required":
             print(f"🔒 접속 차단({reason}): {host} {request.method} {path}")      # 주소만 기록하고 비밀번호·쿠키는 남기지 않음
         return JSONResponse({"error": _DENY_MESSAGES[reason], "code": reason}, status_code=status)
-    if reason != "local":
+    if reason == "local":
+        if not _sec.local_request_ok(request.headers.get("origin"), request.headers.get("host")):
+            print(f"🔒 이 PC로 온 낯선 요청 차단: Host={request.headers.get('host')} Origin={request.headers.get('origin')} {request.method} {path}")
+            return JSONResponse({"error": "허용되지 않은 요청이에요.", "code": "bad_origin"}, status_code=403)
+    else:
         if not _rate_limiter.allow(host):
             return JSONResponse({"error": "요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.", "code": "rate_limited"}, status_code=429, headers={"Retry-After": "30"})
         if not _sec.same_origin_ok(request.method, request.headers.get("origin"), request.headers.get("host")):
