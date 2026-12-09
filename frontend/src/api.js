@@ -116,18 +116,19 @@ export function fetchMiniChart(ticker, signal) {
   return getJson('/api/chart/mini', { ticker, days: 90 }, signal);
 }
 
-export function fetchScreens(signal) {
-  return getJson('/api/screens', {}, signal);
+/** 주식 카테고리 목록. market: 'KR'(한국) | 'US'(미국) */
+export function fetchScreens(market, signal) {
+  return getJson('/api/screens', { market }, signal);
 }
 
-export function fetchScreen(id, signal) {
-  return getJson(`/api/screens/${encodeURIComponent(id)}`, {}, signal);
+export function fetchScreen(id, market, signal) {
+  return getJson(`/api/screens/${encodeURIComponent(id)}`, { market }, signal);
 }
 
-/** 주식 카테고리: 현재 필터(규모·시장·한 주 가격)에 남은 후보 중 AI가 고른 5종목 */
-export function fetchScreenPicks(id, { size, exchange, band, styles }, signal) {
+/** 주식 카테고리: 현재 필터(규모·시장·한 주 가격)에 남은 후보 중 AI가 고른 5종목 (한국·미국 따로) */
+export function fetchScreenPicks(id, { size, exchange, band, styles, market }, signal) {
   return getJson(`/api/screens/${encodeURIComponent(id)}/picks`, {
-    size, exchange, min_price: band?.min, max_price: band?.max, styles: (styles || []).join(','),
+    size, exchange, min_price: band?.min, max_price: band?.max, styles: (styles || []).join(','), market,
   }, signal);
 }
 

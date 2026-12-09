@@ -914,9 +914,20 @@ async def mini_chart_api(ticker: str = "", days: int = 90):
     return {"ticker": ticker, "market": mk, "candles": data}
 
 
+from us_screener import US_SCREEN_BY_ID, US_TTL, run_us_screen, us_screen_list
+
+
 @app.get("/api/screens")
-async def screens_api():
-    return {"screens": screen_list()}
+async def screens_api(market: str = "KR"):
+    """카테고리 목록. market=US면 미국 주식용 카테고리 (국내와 쓸 수 있는 자료가 달라 목록·기준이 조금 다름)"""
+    return {"screens": us_screen_list() if market == "US" else screen_list(), "market": "US" if market == "US" else "KR"}
+
+
+async def _us_screen(screen_id: str) -> dict:
+    """미국 카테고리 결과 (야후 조건 검색 한 번, 1시간 캐시)"""
+    fx = await usd_krw_rate()
+    data = await _cached(("us-screen", screen_id), US_TTL, run_us_screen, screen_id, fx)
+    return {**data, "updated_at": time.strftime("%Y-%m-%d %H:%M")}
 
 
 _universe = {"data": None, "at": 0.0, "updated_at": None, "task": None}
@@ -946,8 +957,17 @@ async def get_universe():
 
 
 @app.get("/api/screens/{screen_id}")
-async def screen_result_api(screen_id: str):
-    """주식 카테고리 결과. 대상은 코스피·코스닥 전체 일반 주식 (첫 호출은 지표를 모으느라 1분 정도 걸릴 수 있음)"""
+async def screen_result_api(screen_id: str, market: str = "KR"):
+    """주식 카테고리 결과. 국내는 코스피·코스닥 전체 일반 주식 (첫 호출은 지표를 모으느라 1분 정도 걸릴 수 있음),
+    market=US면 나스닥·뉴욕 상장 종목을 야후 조건 검색으로 고름"""
+    if market == "US":
+        if screen_id not in US_SCREEN_BY_ID:
+            return {"error": "없는 카테고리예요."}
+        try:
+            return await _us_screen(screen_id)
+        except Exception as e:
+            print(f"⚠️ 미국 카테고리 실패({screen_id}): {e}")
+            return {"error": "미국 종목을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
     if screen_id not in SCREEN_BY_ID:
         return {"error": "없는 카테고리예요."}
     universe = await get_universe()
@@ -971,8 +991,10 @@ PICK_SYSTEM = ("당신은 개인 투자자에게 조건 검색 결과를 정리�
 def _rule_picks(items: list, n: int) -> list:
     """AI 없이 숫자만으로 만든 추천 카드 (스타일 필터로 후보가 적거나, AI를 못 쓸 때)"""
     return [{"ticker": it["ticker"], "name": it["name"], "exchange": it["exchange"], "price": it["price"],
+             "price_text": it.get("price_text"), "market": it.get("market", "KR"),
              "change_rate": it.get("change_rate"), "cap_text": it["cap_text"], "per": it.get("per"), "pbr": it.get("pbr"),
              "roe": it.get("roe"), "rev_growth": it.get("rev_growth"), "ni_growth": it.get("ni_growth"),
+             "div_yield": it.get("div_yield"), "eps_growth": it.get("eps_growth"),
              "reason": _sh.rule_reason(it) if it.get("style_results") else _rule_reason_plain(it), "risk": None,
              "flags": caution_flags(it), **({"style_results": it["style_results"]} if it.get("style_results") else {})}
             for it in items[:n]]
@@ -986,32 +1008,52 @@ def _rule_reason_plain(it: dict) -> str:
 
 @app.get("/api/screens/{screen_id}/picks")
 async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "all",
-                           min_price: float | None = None, max_price: float | None = None, styles: str = ""):
+                           min_price: float | None = None, max_price: float | None = None, styles: str = "", market: str = "KR"):
     """카테고리 결과 중 현재 필터에 남은 후보에서 AI가 균형 잡힌 5종목을 고름 (30분 캐시).
-    styles를 주면 켜 둔 투자 스타일을 전부 합격한 종목만 후보로 삼음"""
-    if screen_id not in _SCREENS:
+    styles를 주면 켜 둔 투자 스타일을 전부 합격한 종목만 후보로 삼음. market=US면 미국 카테고리에서 따로 고름(가격은 달러)"""
+    us = market == "US"
+    if screen_id not in (US_SCREEN_BY_ID if us else _SCREENS):
         return {"error": "없는 카테고리예요."}
-    if size not in ("all", "large", "mid", "small") or exchange not in ("all", "KOSPI", "KOSDAQ"):
+    if size not in ("all", "large", "mid", "small") or exchange not in (("all", "NASDAQ", "NYSE") if us else ("all", "KOSPI", "KOSDAQ")):
         return {"error": "필터 값이 올바르지 않아요."}
     ids = [x for x in dict.fromkeys(i.strip() for i in styles.split(",")) if x in _sh.STYLE_BY_ID]
-    key = ("screen-picks", screen_id, size, exchange, min_price, max_price, tuple(ids))
+    key = ("screen-picks", "US" if us else "KR", screen_id, size, exchange, min_price, max_price, tuple(ids))
     hit = detail_cache.get(key)
     if hit is not None:
         return hit
-    universe = await get_universe()
-    if not universe:
+    universe = None if us else await get_universe()
+    if not us and not universe:
         return {"error": "종목 지표를 불러오지 못했어요."}
     async with _screen_pick_locks.setdefault(key, asyncio.Lock()):
         hit = detail_cache.get(key)
         if hit is not None:
             return hit
-        res = apply_screen(universe, screen_id)
+        try:
+            res = await _us_screen(screen_id) if us else apply_screen(universe, screen_id)
+        except Exception as e:
+            print(f"⚠️ 미국 카테고리 실패({screen_id}): {e}")
+            return {"error": "미국 종목을 불러오지 못했어요."}
         items = filter_items(res["items"], size, exchange, min_price, max_price)
         gate = None
         if ids:
-            # 켜 둔 투자 스타일을 전부 합격한 종목만 남김 (카테고리 표의 지표로 판정, 52주 고가·20일선 기준은 '정보 없음')
+            # 켜 둔 투자 스타일을 전부 합격한 종목만 남김. 국내는 카테고리 표의 지표로 판정(52주 고가·20일선 기준은 '정보 없음'),
+            # 미국은 표에 ROE·성장률이 없어서 위쪽 후보만 종목별 지표를 받아 판정
+            get_metrics = _sh.metrics_from_item
+            if us:
+                items = items[:PICK_CANDIDATES]          # 종목마다 지표를 받아야 해서 위쪽 후보만 (안내 문구의 '후보 N개'도 이 수)
+                fx = await usd_krw_rate()
+                sem = asyncio.Semaphore(4)
+
+                async def us_m(t):
+                    async with sem:
+                        try:
+                            return await _cached(("us-style-metrics", t), TTL_STYLE_METRICS, _sh.us_metrics, t, fx)
+                        except Exception:
+                            return None
+                ms = dict(zip((it["ticker"] for it in items), await asyncio.gather(*(us_m(it["ticker"]) for it in items))))
+                get_metrics = lambda it: ms.get(it["ticker"])  # noqa: E731
             pool_n = len(items)
-            items, rejected = _sh.split_style_gate(items, ids, _sh.metrics_from_item)
+            items, rejected = _sh.split_style_gate(items, ids, get_metrics)
             gate = {"styles": [{"id": i, "name": _sh.STYLE_BY_ID[i]["name"]} for i in ids], "pool": pool_n, "passed": len(items),
                     "near_miss": _sh.near_misses(rejected)}
             if not items:
@@ -1024,7 +1066,8 @@ async def screen_picks_api(screen_id: str, size: str = "all", exchange: str = "a
         if len(items) < PICK_MIN_CANDIDATES:
             return detail_cache.set(key, {"picks": [], "reason": "후보가 적어서 고르지 않았어요.", "candidates": len(items)}, 300)
         candidates = items[:PICK_CANDIDATES]
-        prompt = _pick_prompt(res["title"], res["desc"], res["filters"], candidates)
+        prompt = _pick_prompt(res["title"], res["desc"], res["filters"], candidates,
+                              basis="야후 파이낸스의 최근 12개월 값과 현재 주가, 가격은 달러" if us else None)
         picks, limited = [], False
         for attempt in range(2):      # 무료 AI는 분당 한도·형식 오류로 가끔 실패해서 한 번 더 시도
             try:

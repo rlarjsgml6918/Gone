@@ -4,6 +4,7 @@ import { StarButton } from '../StarButton';
 import { StyleBadges, StyleGateNote } from '../StyleGate';
 import { useEnabledStyles } from '../../utils/watchlist';
 import { RateText } from '../market/LiveRank';
+import { EX_LABEL, priceText } from '../../utils/priceBand';
 
 const pct = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
 
@@ -16,7 +17,8 @@ function Metric({ label, value }) {
   );
 }
 
-function PickCard({ pick, rank, onSelectStock }) {
+function PickCard({ pick, rank, market, onSelectStock }) {
+  const us = market === 'US';
   return (
     <li className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-3.5">
       <div className="flex items-start gap-2">
@@ -27,22 +29,29 @@ function PickCard({ pick, rank, onSelectStock }) {
             {pick.name}
           </button>
           <p className="text-xs tabular-nums text-slate-500">
-            <span translate="no">{pick.ticker}</span> · {pick.exchange === 'KOSDAQ' ? '코스닥' : '코스피'} · 시총 {pick.cap_text}
+            <span translate="no">{pick.ticker}</span> · {EX_LABEL[pick.exchange] ?? pick.exchange} · 시총 {pick.cap_text}
           </p>
         </div>
-        <StarButton item={{ ticker: pick.ticker, name: pick.name, market: 'KR' }} className="-mr-1 -mt-1" />
+        <StarButton item={{ ticker: pick.ticker, name: pick.name, market }} className="-mr-1 -mt-1" />
       </div>
 
       <p className="mt-2 text-sm tabular-nums">
-        <span className="font-bold text-slate-900">{Math.round(pick.price).toLocaleString('ko-KR')}원</span>
+        <span className="font-bold text-slate-900">{priceText(pick)}</span>
         <RateText rate={pick.change_rate} className="ml-2 text-xs" />
       </p>
 
+      {/* 미국은 표에 ROE·성장률이 없어서 받을 수 있는 숫자로 보여줌 */}
       <dl className="mt-2 grid grid-cols-4 gap-x-2 rounded-lg bg-slate-50 px-2.5 py-2">
         <Metric label="PER" value={pick.per == null ? '—' : `${pick.per.toFixed(1)}배`} />
-        <Metric label="ROE" value={pick.roe == null ? '—' : `${pick.roe.toFixed(1)}%`} />
-        <Metric label="매출 성장" value={pct(pick.rev_growth)} />
-        <Metric label="순이익 성장" value={pct(pick.ni_growth)} />
+        {us ? <>
+          <Metric label="PBR" value={pick.pbr == null ? '—' : `${pick.pbr.toFixed(2)}배`} />
+          <Metric label="배당수익률" value={pick.div_yield == null ? '—' : `${pick.div_yield.toFixed(1)}%`} />
+          <Metric label="내년 예상 EPS" value={pct(pick.eps_growth)} />
+        </> : <>
+          <Metric label="ROE" value={pick.roe == null ? '—' : `${pick.roe.toFixed(1)}%`} />
+          <Metric label="매출 성장" value={pct(pick.rev_growth)} />
+          <Metric label="순이익 성장" value={pct(pick.ni_growth)} />
+        </>}
       </dl>
 
       <StyleBadges results={pick.style_results} />
@@ -58,17 +67,17 @@ function PickCard({ pick, rank, onSelectStock }) {
 }
 
 /** 주식 카테고리 위쪽: 지금 보고 있는 조건(규모·한 주 가격·시장)의 상위 후보 중 AI가 고른 5종목 */
-export function ScreenPicks({ id, size, exchange, band, onSelectStock }) {
+export function ScreenPicks({ id, market = 'KR', size, exchange, band, onSelectStock }) {
   const [tries, setTry] = useState(0);   // '다시 시도'를 누를 때마다 올려서 다시 불러옴
   const enabled = useEnabledStyles();
-  const key = `${id}|${size}|${exchange}|${band?.min ?? ''}|${band?.max ?? ''}|${enabled.join(',')}|${tries}`;
+  const key = `${market}|${id}|${size}|${exchange}|${band?.min ?? ''}|${band?.max ?? ''}|${enabled.join(',')}|${tries}`;
   const [state, setState] = useState({ key: null, data: null, error: null });
 
   useEffect(() => {
     const ctrl = new AbortController();
     // 필터를 연달아 바꿀 때 AI를 매번 부르지 않도록 잠깐 기다림
     const timer = setTimeout(() => {
-      fetchScreenPicks(id, { size, exchange, band, styles: enabled }, ctrl.signal)
+      fetchScreenPicks(id, { size, exchange, band, styles: enabled, market }, ctrl.signal)
         .then((data) => setState({ key, data, error: null }))
         .catch((e) => e.name !== 'AbortError' && setState({ key, data: null, error: e.message }));
     }, 500);
@@ -110,7 +119,7 @@ export function ScreenPicks({ id, size, exchange, band, onSelectStock }) {
       )}
       {ready && picks.length > 0 && (
         <ul className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {picks.map((p, i) => <PickCard key={p.ticker} pick={p} rank={i + 1} onSelectStock={onSelectStock} />)}
+          {picks.map((p, i) => <PickCard key={p.ticker} pick={p} rank={i + 1} market={market} onSelectStock={onSelectStock} />)}
         </ul>
       )}
       {ready && state.data?.ai_note && <p className="mt-2 text-xs font-semibold text-amber-800">{state.data.ai_note}</p>}

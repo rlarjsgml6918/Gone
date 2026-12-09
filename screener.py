@@ -305,7 +305,8 @@ def caution_flags(it: dict) -> list:
         flags.append("부채비율이 150%를 넘어요")
     if it.get("div_yield") is not None and it["div_yield"] > 10:
         flags.append("배당수익률이 매우 높아요. 계속 줄 수 있는지 확인이 필요해요")
-    if it.get("price") is not None and it["price"] < 1000:
+    price_krw = it.get("price_krw", it.get("price"))           # 미국 종목은 달러 가격이라 원으로 바꾼 값으로 비교
+    if price_krw is not None and price_krw < 1000:
         flags.append("주가가 1,000원 미만이라 등락이 클 수 있어요")
     return flags
 
@@ -314,17 +315,18 @@ def _f(v, suffix="", nd=1):
     return "-" if v is None else f"{v:.{nd}f}{suffix}"
 
 
-def build_pick_prompt(title: str, desc: str, filters: list, candidates: list) -> str:
+def build_pick_prompt(title: str, desc: str, filters: list, candidates: list, basis: str | None = None) -> str:
     lines = []
     for i, c in enumerate(candidates, 1):
-        lines.append(f"[{i}] {c['name']} | {c['price']:,.0f}원 | 시총 {c['cap_text']} | PER {_f(c.get('per'))} | PBR {_f(c.get('pbr'), nd=2)} | "
+        price = c.get("price_text") or f"{c['price']:,.0f}원"
+        lines.append(f"[{i}] {c['name']} | {price} | 시총 {c['cap_text']} | PER {_f(c.get('per'))} | PBR {_f(c.get('pbr'), nd=2)} | "
                      f"ROE {_f(c.get('roe'), '%')} | 매출성장(연) {_f(c.get('rev_growth'), '%')} | 순이익성장(연) {_f(c.get('ni_growth'), '%')} | "
                      f"영업이익률 {_f(c.get('op_margin'), '%')} | 부채비율 {_f(c.get('debt_ratio'), '%', 0)} | 배당수익률 {_f(c.get('div_yield'), '%')} | "
                      f"20일 {_f(c.get('ret20'), '%')}")
     return f"""카테고리: {title} — {desc}
 이미 적용된 조건: {', '.join(filters)}
 
-후보 {len(candidates)}개 (숫자는 최근 3개 결산연도 실적과 현재 주가로 계산한 값, '-'는 값 없음):
+후보 {len(candidates)}개 (숫자는 {basis or '최근 3개 결산연도 실적과 현재 주가'}로 계산한 값, '-'는 값 없음):
 {chr(10).join(lines)}
 
 이 중 {PICK_COUNT}개를 골라 주세요.
@@ -354,8 +356,10 @@ def validate_picks(raw, candidates: list) -> list:
         c = candidates[i - 1]
         risk = p.get("risk")
         out.append({"ticker": c["ticker"], "name": c["name"], "exchange": c["exchange"], "price": c["price"],
+                    "price_text": c.get("price_text"), "market": c.get("market", "KR"),
                     "change_rate": c.get("change_rate"), "cap_text": c["cap_text"], "per": c.get("per"), "pbr": c.get("pbr"),
                     "roe": c.get("roe"), "rev_growth": c.get("rev_growth"), "ni_growth": c.get("ni_growth"),
+                    "div_yield": c.get("div_yield"), "eps_growth": c.get("eps_growth"),
                     "reason": reason.strip()[:120], "risk": risk.strip()[:100] if isinstance(risk, str) else None,
                     "flags": caution_flags(c)})
         if len(out) == PICK_COUNT:
