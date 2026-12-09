@@ -34,6 +34,10 @@ class RetryAfterTest(unittest.TestCase):
         self.assertAlmostEqual(_retry_after_seconds("Please try again in 5.12s. Need more"), 5.12)
         self.assertAlmostEqual(_retry_after_seconds("Please try again in 480ms."), 0.48)
         self.assertIsNone(_retry_after_seconds("other error"))
+        # 하루 한도 메시지는 분·시간 단위가 붙음 → 55초로 잘못 읽으면 쓸데없이 재시도함
+        self.assertAlmostEqual(_retry_after_seconds("Please try again in 1m55.776s. Need"), 115.776)
+        self.assertAlmostEqual(_retry_after_seconds("try again in 2h3m1s."), 7381)
+        self.assertAlmostEqual(_retry_after_seconds("try again in 23.47s."), 23.47)
 from stock_price import krx_names_in_text  # noqa: E402
 
 LISTING = [{"Name": n, "Code": "000000"} for n in ["두산에너빌리티", "한전기술", "대상", "삼성전자", "삼성전자우", "LS ELECTRIC"]]

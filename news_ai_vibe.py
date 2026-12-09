@@ -62,7 +62,7 @@ async def analyze_trends_with_ai(keyword, news_items, kr_candidates=None, price_
 {news_titles}
 요청:
 1. 시장 트렌드를 3개 요약 문장으로 trend_summary 배열에 담기.
-2. 검색 키워드에 맞춰 AI가 스스로 3~4개의 세부 카테고리(밸류체인 및 파생 테마)를 나누어 분석하고, 각 카테고리별로 코스닥 중소형주·전문 부품/솔루션 기업을 위주로 3~4개씩 추천할 것.
+2. 검색 키워드에 맞춰 AI가 스스로 3~4개의 세부 카테고리(밸류체인 및 파생 테마)를 나누어 분석하고, 각 카테고리별로 3~4개씩 추천할 것. 한국 종목(코스닥 중소형주·전문 부품/솔루션 기업 위주)과 미국 종목을 섞어서, 관련된 미국 상장 기업이 있으면 카테고리마다 미국 종목을 1개 이상 넣을 것.
 3. **중요: 반드시 KRX(코스피·코스닥) 또는 미국 증시(나스닥·뉴욕)에 상장된 실존 기업명 또는 티커만 추천할 것. 확실하지 않은 종목은 절대 생성하지 말 것.**
    - 한국 종목: company_name에 KRX에 등록된 정확한 종목명만 쓸 것 (예: "한미반도체"). 괄호·코드·설명을 붙이지 말 것.
    - 미국 종목: "한글명(영문 정식 회사명, 티커)" 형식으로 쓸 것 (예: "엔비디아(NVIDIA Corporation, NVDA)").
@@ -189,9 +189,11 @@ async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature:
                         print(f"📥 Groq 응답 수신 ({len(text)}자)")
                         return text.strip()
                     body = await resp.text()
-                    # 무료 등급은 분당 토큰 한도가 작음 → Groq가 알려준 대기 시간이 짧으면 한 번 기다렸다 재시도
+                    # 무료 등급은 분당 토큰 한도(8,000)가 작아 다른 AI 기능과 겹치면 걸림 → 1분 이내면 한 번 기다렸다 재시도.
+                    # 하루 한도(TPD)는 기다려도 소용없으니 바로 실패
                     wait = _retry_after_seconds(body) if resp.status == 429 else None
-                    if attempt == 0 and wait is not None and wait <= 15:
+                    per_day = "per day" in body or "(TPD)" in body
+                    if attempt == 0 and wait is not None and wait <= GROQ_RETRY_MAX_WAIT and not per_day:
                         print(f"⏳ Groq 분당 한도 → {wait:.1f}초 뒤 재시도")
                         await asyncio.sleep(wait + 0.5)
                         continue
@@ -200,13 +202,18 @@ async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature:
         raise Exception("Groq API 서버 타임아웃")
 
 
+GROQ_RETRY_MAX_WAIT = 60   # 분당 한도는 길어야 1분이면 풀림
+
+
 def _retry_after_seconds(body: str):
-    """Groq 429 메시지의 'Please try again in 5.12s' / '480ms'에서 대기 시간(초)을 꺼냄"""
-    m = re.search(r"try again in ([\d.]+)(ms|s)", body or "")
-    if not m:
+    """Groq 429 메시지의 'try again in 5.12s' / '480ms' / '1m55.7s' / '2h3m1s'에서 대기 시간(초)을 꺼냄"""
+    m = re.search(r"try again in ((?:\d+h)?(?:\d+m(?!s))?(?:[\d.]+(?:ms|s))?)", body or "")
+    if not m or not m.group(1):
         return None
-    value = float(m.group(1))
-    return value / 1000 if m.group(2) == "ms" else value
+    total = 0.0
+    for num, unit in re.findall(r"([\d.]+)(ms|h|m|s)", m.group(1)):
+        total += float(num) * {"h": 3600, "m": 60, "s": 1, "ms": 0.001}[unit]
+    return total
 
 def parse_json_text(text: str):
     """마크다운 코드블록(```json ... ```)을 벗겨내고 JSON으로 파싱합니다."""
@@ -347,7 +354,16 @@ async def recommend_related_stocks(display_name: str, ticker: str, market: str, 
 MARKET_NEWS_QUERIES = [
     "특징주 when:1d", "증시 마감 when:1d", "미국 증시 when:1d", "급등 종목 when:1d",
     "수혜주 when:2d", "목표주가 when:2d", "실적 주가 when:2d", "수주 계약 주가 when:2d",
+    # 한국 종목 전용: 한국 밤에는 위의 일반 검색어도 미국 기사로 채워져서 한국 회사 기사를 따로 모음
+    "코스피 특징주 when:2d", "코스닥 특징주 when:2d", "코스닥 상한가 when:2d",
+    # 미국 종목도 근거 기사를 갖고 추천될 수 있게 미국 쪽 뉴스도 모음
+    "뉴욕증시 특징주 when:1d", "나스닥 급등 when:1d", "미국 주식 실적 when:2d",
 ]
+KR_NEWS_QUERIES = MARKET_NEWS_QUERIES[-6:-3]
+US_NEWS_QUERIES = MARKET_NEWS_QUERIES[-3:]
+# 최신순으로 자르면 시간대에 따라 한쪽이 밀려남 (한국 밤에는 미국 기사가, 낮에는 한국 기사가 최신) → 양쪽 최소 개수를 먼저 확보
+US_NEWS_MIN = 15
+KR_NEWS_MIN = 30
 
 
 async def get_market_news(limit: int = 50, hours: int = 48) -> list:
@@ -355,7 +371,7 @@ async def get_market_news(limit: int = 50, hours: int = 48) -> list:
     results = await asyncio.gather(*(_fetch_google_news(q) for q in MARKET_NEWS_QUERIES), return_exceptions=True)
     cutoff = dt.datetime.now(KST).timestamp() - hours * 3600
     seen, merged = set(), []
-    for res in results:
+    for q, res in zip(MARKET_NEWS_QUERIES, results):
         if isinstance(res, Exception):
             print(f"⚠️ 시장 뉴스 수집 실패: {res}")
             continue
@@ -363,9 +379,20 @@ async def get_market_news(limit: int = 50, hours: int = 48) -> list:
             key = re.sub(r"\s+", "", a["title"])[:40]
             if a["_ts"] >= cutoff and key not in seen:
                 seen.add(key)
-                merged.append(a)
-    merged.sort(key=lambda a: a["_ts"], reverse=True)
-    return [{"id": i + 1, **{k: v for k, v in a.items() if k != "_ts"}} for i, a in enumerate(merged[:limit])]
+                merged.append({**a, "_us": q in US_NEWS_QUERIES, "_kr": q in KR_NEWS_QUERIES})
+    picked = pick_recent_news(merged, limit, US_NEWS_MIN, KR_NEWS_MIN)
+    return [{"id": i + 1, **{k: v for k, v in a.items() if not k.startswith("_")}} for i, a in enumerate(picked)]
+
+
+def pick_recent_news(items: list, limit: int, us_min: int, kr_min: int = 0) -> list:
+    """최신순으로 limit개를 고르되, 미국 뉴스(_us)와 한국 종목 뉴스(_kr)를 각각 최소 개수만큼 먼저 확보하고 나머지는 최신순으로 채움"""
+    by_time = sorted(items, key=lambda a: a["_ts"], reverse=True)
+    us_min = min(us_min, limit)
+    keep = [a for a in by_time if a.get("_us")][:us_min]
+    keep += [a for a in by_time if a.get("_kr")][:min(kr_min, limit - len(keep))]
+    ids = {id(a) for a in keep}
+    keep += [a for a in by_time if id(a) not in ids][:limit - len(keep)]
+    return sorted(keep, key=lambda a: a["_ts"], reverse=True)
 
 
 async def pick_today_stocks(articles: list, n: int = 8) -> dict:
@@ -379,12 +406,15 @@ async def pick_today_stocks(articles: list, n: int = 8) -> dict:
     system = ("당신은 뉴스 흐름을 읽어 주목할 종목을 정리하는 한국어 증시 애널리스트입니다. "
               "주어진 기사 제목에 근거한 내용만 쓰고, 기사에 없는 숫자·사실을 지어내지 마세요. "
               "확정적인 표현(반드시 오른다, 확실하다 등)은 쓰지 마세요. 유효한 JSON만 출력하세요.")
+    us_n = max(2, n // 3)          # 미국 종목 칸 (나머지는 한국). 문장으로만 비율을 말하면 AI가 한쪽으로 쏠려서 칸을 나눔
+    kr_n = n - us_n
     user = f"""최근 48시간 증시 뉴스 제목 ({len(articles)}건):
 {headlines}
 
-위 뉴스에서 주가에 긍정적인 재료가 있는 종목 {n}개를 골라 주세요.
-- KRX(코스피·코스닥) 또는 미국 증시에 실제 상장된 종목만. 뉴스에 직접 나오거나 뉴스 내용과 분명히 연결되는 종목만 고르세요.
-- 한국 종목 company_name: KRX 정확한 종목명만 (예: "한미반도체"). 미국 종목: "한글명(영문 정식 회사명, 티커)" (예: "엔비디아(NVIDIA Corporation, NVDA)").
+위 뉴스에서 주가에 긍정적인 재료가 있는 종목을 골라 주세요. 한국 종목은 kr_picks에 {kr_n}개, 미국 종목은 us_picks에 {us_n}개.
+- kr_picks: KRX(코스피·코스닥) 상장 한국 회사만. company_name은 KRX 정확한 종목명만 (예: "한미반도체"). 미국 회사, 지수, 시장 상황 문장은 넣지 마세요.
+- us_picks: 미국 증시 상장 종목만. company_name은 "한글명(영문 정식 회사명, 티커)" (예: "엔비디아(NVIDIA Corporation, NVDA)"). 근거 기사가 부족하면 개수를 채우지 않아도 됩니다.
+- 뉴스에 직접 나오거나 뉴스 내용과 분명히 연결되는 실존 종목만 고르세요.
 - reason: 왜 주목하는지 한 문장, 40자 이내.
 - evidence: 근거 1~3개. 각 근거는 article_ids(위 대괄호 번호, 반드시 목록에 있는 번호)와 why(그 기사가 왜 주가에 긍정적인 재료인지 80자 이내).
 - 목표가 하향·급락·매도 의견·적자·손실처럼 부정적인 기사는 절대 긍정 근거로 쓰지 마세요. 제목에 '하향'이 있으면 '상향'으로 바꿔 읽지 마세요.
@@ -392,10 +422,23 @@ async def pick_today_stocks(articles: list, n: int = 8) -> dict:
 - theme: 2~6자 테마 (예: 반도체, 원전, 2차전지).
 - market_summary: 오늘 뉴스 전체 흐름 요약 2문장.
 
-반환 형식:
-{{"market_summary": "...", "picks": [{{"company_name": "...", "theme": "...", "reason": "...", "evidence": [{{"article_ids": [1, 3], "why": "..."}}], "risk": "..."}}]}}"""
+반환 형식 (kr_picks와 us_picks의 각 항목 모양은 같음):
+{{"market_summary": "...", "kr_picks": [{{"company_name": "...", "theme": "...", "reason": "...", "evidence": [{{"article_ids": [1, 3], "why": "..."}}], "risk": "..."}}], "us_picks": [...]}}"""
     data = parse_json_text(await call_groq(system, user, max_tokens=3500, temperature=0.2, json_mode=True))
+    if isinstance(data, dict) and not merge_market_picks(data, kr_n, 0):
+        # 가끔 한국 칸을 통째로 비워 보냄 → 한 번만 다시 물어봄 (평소에는 추가 호출 없음)
+        print("🔁 오늘의 추천: 한국 종목이 비어서 한 번 더 요청")
+        retry = parse_json_text(await call_groq(system, user, max_tokens=3500, temperature=0.4, json_mode=True))
+        if isinstance(retry, dict) and merge_market_picks(retry, kr_n, 0):
+            data = retry
     if not isinstance(data, dict):
         raise ValueError("AI 응답 형식이 올바르지 않습니다.")
-    picks = [p for p in data.get("picks", []) if isinstance(p, dict) and p.get("company_name")]
-    return {"market_summary": data.get("market_summary"), "picks": picks}
+    return {"market_summary": data.get("market_summary"), "picks": merge_market_picks(data, kr_n, us_n)}
+
+
+def merge_market_picks(data: dict, kr_n: int, us_n: int) -> list:
+    """AI 답의 kr_picks·us_picks를 개수 제한해 한 목록으로 (한국 → 미국 순). 예전 형식(picks 하나)도 받아 줌"""
+    ok = lambda arr: [p for p in (arr if isinstance(arr, list) else []) if isinstance(p, dict) and p.get("company_name")]
+    if "kr_picks" not in data and "us_picks" not in data:
+        return ok(data.get("picks"))
+    return ok(data.get("kr_picks"))[:kr_n] + ok(data.get("us_picks"))[:us_n]
