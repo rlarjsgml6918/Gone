@@ -181,5 +181,23 @@ class ProfileTest(unittest.TestCase):
         self.assertLessEqual(sum(len(s) for s in out), 140)
 
 
+class AllStylesTest(unittest.TestCase):
+    """모든 스타일(규칙)이 같은 틀로 동작하는지: 좋은 회사는 후보, 나쁜 회사는 건너뛰기"""
+
+    def test_every_style_judges_good_and_bad_companies(self):
+        good = good_company(per=9.0, pbr=0.9, div_yield=2.5, price_vs_high=-3.0, fcf=1e9, current_ratio=1.8, debt_ratio=30.0)
+        bad = sh.finish({"cap_krw": 5e10, "per": 60.0, "pbr": 8.0, "roe": 3.0, "debt_ratio": 300.0, "op_margin": 2.0, "rev_growth": -5.0,
+                         "ni_growth": -10.0, "div_yield": 0.0, "price_vs_high": -40.0, "above_ma20": False, "fcf": -1.0,
+                         "current_ratio": 0.5, "years": 5, "profit_years": 2})
+        for s in sh.STYLES:
+            self.assertEqual(sh.evaluate(s["id"], good)["verdict"], "fit", s["id"])
+            self.assertEqual(sh.evaluate(s["id"], bad)["verdict"], "no", s["id"])
+            self.assertTrue(all(s["howto"].get(k) for k in ("fit", "partial", "no")), s["id"])
+
+    def test_catalog_lists_every_style(self):
+        self.assertEqual({c["id"] for c in sh.styles_catalog()}, set(sh.STYLE_BY_ID))
+        self.assertGreaterEqual(len(sh.STYLES), 15)
+
+
 if __name__ == "__main__":
     unittest.main()

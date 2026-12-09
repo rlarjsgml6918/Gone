@@ -285,6 +285,13 @@ INVESTORS = [
        "큰 충격을 기다리며 작은 손실을 오래 감수해야 하는 방식이에요.", "블랙 스완 · 안티프래질"),
 ]
 
+# 숫자 기준으로 옮길 수 있어서 점검 규칙(style_helpers.STYLES)이 있는 사람. id가 곧 규칙 id다.
+# 거시·행동주의·인덱스·위험관리처럼 종목 하나를 숫자로 점검할 수 없는 사람은 소개만 한다.
+_WITH_RULES = {"munger", "klarman", "templeton", "schloss", "fisher", "price", "darvas", "oshaughnessy", "piotroski", "siegel"}
+for _p_ in INVESTORS:
+    if _p_["id"] in _WITH_RULES:
+        _p_["style_id"] = _p_["id"]
+
 BY_ID = {p["id"]: p for p in INVESTORS}
 
 
