@@ -47,8 +47,13 @@ def fmt_krw(v):
     return f"{v:,.0f}원"
 
 
+# 연결을 재사용해야 2,600종목 수집이 빨라짐 (요청마다 새 연결이면 약 7배 느림). 스크리너가 12스레드로 같이 씀
+_session = requests.Session()
+_session.mount("https://", requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=16))
+
+
 def _get(url, timeout=10):
-    r = requests.get(url, headers=HEADERS, timeout=timeout)
+    r = _session.get(url, headers=HEADERS, timeout=timeout)
     r.raise_for_status()
     return r.json()
 
