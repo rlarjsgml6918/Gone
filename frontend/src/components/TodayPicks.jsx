@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fetchTodayPicks } from '../api';
+import { fetchPickRecord, fetchTodayPicks } from '../api';
 import { changeTone, TONE_BADGE } from '../utils/format';
 import { SignalBadges } from './SignalBadges';
 import { inBand } from '../utils/priceBand';
@@ -146,7 +146,7 @@ export function TodayPicks({ onSelectStock, priceBand }) {
         {data?.generated_at && (
           <p className="text-xs text-slate-500 tabular-nums">
             최근 48시간 뉴스 {data.news_count}건 분석 · {data.generated_at.slice(11)} 기준
-            {data.stale && <span className="ml-1 text-amber-700">(갱신 지연 중)</span>}
+            {data.stale && <span className="ml-1 text-amber-700">(갱신 지연 중{data.stale_reason ? `: ${data.stale_reason}` : ''})</span>}
           </p>
         )}
       </div>
@@ -162,7 +162,7 @@ export function TodayPicks({ onSelectStock, priceBand }) {
 
       {!loading && (error || !data?.picks?.length) && !data?.style_gate && (
         <p role="alert" className="mt-4 py-6 text-center text-sm text-slate-600">
-          {data?.error || '오늘의 추천 종목을 만들지 못했어요. 잠시 후 새로고침해 주세요.'}
+          {error || data?.error || '오늘의 추천 종목을 만들지 못했어요. 잠시 후 새로고침해 주세요.'}
         </p>
       )}
 
@@ -201,6 +201,54 @@ export function TodayPicks({ onSelectStock, priceBand }) {
           </p>
         </>
       )}
+      <PickRecord />
     </section>
+  );
+}
+
+const pct = (v) => (v == null ? '-' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`);
+
+/** AI 추천 성적표: 지금까지의 추천이 같은 기간 시장(코스피·S&P 500)보다 나았는지 */
+function PickRecord() {
+  const { data } = useLivePoll((signal) => fetchPickRecord(signal), 0, ['record']);
+  if (!data || data.error) return null;
+  const rows = [[5, '5거래일 뒤'], [20, '20거래일 뒤']].map(([h, label]) => ({ h, label, s: data.summary?.[h] || { count: 0 } }));
+  const scored = rows.some((r) => r.s.count > 0);
+
+  return (
+    <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <h4 className="text-sm font-bold text-slate-900">AI 추천 성적표</h4>
+      {!data.total ? (
+        <p className="mt-1 text-xs text-slate-600">오늘부터 추천을 기록해요. 5거래일이 지나면 시장과 비교한 성적이 여기 나와요.</p>
+      ) : !scored ? (
+        <p className="mt-1 text-xs text-slate-600">{data.since}부터 {data.total}개를 기록했어요. 가장 오래된 추천이 5거래일을 넘기면 성적이 나와요.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-xs text-slate-600">{data.since}부터 기록한 추천 {data.total}개를, 추천한 날 종가에 샀다고 보고 같은 기간 {data.bench?.KR}·{data.bench?.US}와 비교했어요.</p>
+          <table className="mt-3 w-full text-sm tabular-nums">
+            <thead>
+              <tr className="text-left text-xs text-slate-500">
+                <th className="py-1 font-semibold">기간</th><th className="py-1 font-semibold">채점</th>
+                <th className="py-1 font-semibold">평균 수익률</th><th className="py-1 font-semibold">시장 대비</th><th className="py-1 font-semibold">시장보다 나음</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ h, label, s }) => (
+                <tr key={h} className="border-t border-slate-200">
+                  <td className="py-1.5 text-slate-700">{label}</td>
+                  <td className="py-1.5 text-slate-700">{s.count}개</td>
+                  <td className="py-1.5 text-slate-900">{s.count ? pct(s.avg_ret) : '-'}</td>
+                  <td className={`py-1.5 font-semibold ${s.avg_excess > 0 ? 'text-up-600' : s.avg_excess < 0 ? 'text-down-600' : 'text-slate-600'}`}>{s.count ? `${s.avg_excess > 0 ? '+' : ''}${s.avg_excess}%p` : '-'}</td>
+                  <td className="py-1.5 text-slate-900">{s.count ? `${s.beat_ratio}%` : '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            채점한 추천이 30개보다 적으면 우연일 가능성이 커요. 시장 대비가 몇 달 동안 꾸준히 플러스일 때만 의미가 있어요.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

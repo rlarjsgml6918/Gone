@@ -14,6 +14,7 @@ import { StockAnalysis } from './StockAnalysis';
 import { StarButton } from '../StarButton';
 import { CompanyProfile } from './CompanyProfile';
 import { StockStyleCheck } from './StockStyleCheck';
+import { StockSnapshot } from './StockSnapshot';
 import { useIsMobile } from '../../utils/useIsMobile';
 
 const PERIODS = [
@@ -310,6 +311,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
               <div className="mt-5">
                 {m ? <KeyStats stats={m.stats} market={m.market} /> : <SkeletonBlock className="h-36" />}
               </div>
+              {m && <StockSnapshot ticker={m.ticker} />}
               {m && <div data-adv><ChartSignals data={m.chart_signals} rules={m.signal_rules} market={m.market} /></div>}
           </section>
 
@@ -326,7 +328,7 @@ export function StockDetailModal({ stock, onClose, onTrade }) {
           <div aria-busy={insightsLoading} className="min-w-0 lg:col-start-1 space-y-4 sm:space-y-6">
             {isMobile && <CompanyProfile ticker={m?.ticker || (/^[A-Za-z0-9.-]{1,7}$/.test(current.ticker || '') ? current.ticker : null)} />}
             {/* 버튼을 눌렀을 때만 분석 (종목이 바뀌면 key로 초기화) */}
-            <div data-adv><StockAnalysis key={currentKey} stock={current} market={m?.market} /></div>
+            <div data-adv><StockAnalysis key={currentKey} stock={current} market={m?.market} ticker={m?.ticker} /></div>
             {insights.error && insights.key === currentKey ? (
               <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 text-red-700 text-sm p-4">
                 뉴스를 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요. ({insights.error})

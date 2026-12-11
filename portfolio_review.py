@@ -156,3 +156,50 @@ def fallback_summary(f: dict, checks: list, reason: str = "") -> str:
     mid = (" 특히 살펴볼 점은 " + " / ".join(watch[:3]) + "예요.") if watch else " 지금 특별히 걸리는 점은 보이지 않아요."
     prefix = (reason + " ") if reason else ""
     return prefix + head + mid + " 투자 판단과 책임은 본인에게 있어요."
+
+
+# ───────────────────────────── 스트레스 테스트 (리스크팀 점검) ─────────────────────────────
+STRESS_WEIGHT = 15.0     # 한 종목 비중이 이보다 크면 표시
+HIGH_VOL = 45.0          # 연간 변동성(%)이 이보다 크면 '흔들림이 큰 종목'
+MARKET_DROP = -10.0      # 시장이 이만큼 빠지면 내 계좌는?
+
+
+def risk_stats(series: list, bench: list, days: int = 250) -> dict:
+    """종목 주가와 시장 지수 [(date, close)] → 베타(시장이 1% 움직일 때 평균 몇 % 움직였나), 연간 변동성, 최근 60거래일 최저가"""
+    s, b = dict(series[-(days + 1):]), dict(bench)
+    dates = sorted(d for d in s if d in b)
+    xs, ys = [], []
+    for d0, d1 in zip(dates, dates[1:]):
+        if s[d0] and b[d0]:
+            ys.append(s[d1] / s[d0] - 1)
+            xs.append(b[d1] / b[d0] - 1)
+    if len(xs) < 60:
+        return {}
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    var = sum((x - mx) ** 2 for x in xs)
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sd = (sum((y - my) ** 2 for y in ys) / (len(ys) - 1)) ** 0.5
+    closes = [c for _, c in series[-60:]]
+    return {"beta": round(cov / var, 2) if var else None, "vol": round(sd * 252 ** 0.5 * 100, 1),
+            "low60": min(closes), "last": series[-1][1]}
+
+
+def stress_test(positions: list, stats: dict) -> dict:
+    """positions: _review_data의 종목들(weight·tone 포함), stats: {티커: risk_stats}. 전부 코드 계산, 주문·지시 아님"""
+    heavy = [{"name": p["name"], "weight": round(p["weight"], 1)} for p in positions if (p.get("weight") or 0) > STRESS_WEIGHT]
+    rows, covered, drop = [], 0.0, 0.0
+    for p in positions:
+        st, w = stats.get(p["ticker"]) or {}, p.get("weight")
+        beta = st.get("beta")
+        if w is not None and beta is not None:
+            covered += w
+            drop += w / 100 * beta * MARKET_DROP
+        low, last = st.get("low60"), st.get("last")
+        rows.append({"ticker": p["ticker"], "name": p["name"], "weight": round(w, 1) if w is not None else None,
+                     "beta": beta, "vol": st.get("vol"),
+                     "low60": low, "low60_pct": round((low / last - 1) * 100, 1) if low and last else None,
+                     "cash_candidate": bool((st.get("vol") or 0) >= HIGH_VOL or p.get("tone") in ("warn", "bad"))})
+    total = sum(p.get("value_krw") or 0 for p in positions)
+    est = round(drop / covered * 100, 1) if covered else None   # 베타를 아는 종목 기준, 비중으로 다시 맞춤
+    return {"heavy": heavy, "rows": rows, "market_drop": MARKET_DROP, "est_drop_pct": est,
+            "est_drop_krw": round(total * est / 100) if est is not None else None, "covered_weight": round(covered, 1)}

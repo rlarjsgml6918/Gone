@@ -104,3 +104,34 @@ class SummaryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StressTest(unittest.TestCase):
+    def test_risk_stats_beta(self):
+        import datetime as dt
+        d0 = dt.date(2024, 1, 1)
+        rng = __import__("random").Random(1)
+        bench, stock, b, s = [], [], 100.0, 100.0
+        for i in range(300):
+            r = rng.gauss(0, 0.01)
+            b *= 1 + r
+            s *= 1 + 2 * r          # 시장의 정확히 2배로 움직이는 종목
+            bench.append((d0 + dt.timedelta(days=i), b))
+            stock.append((d0 + dt.timedelta(days=i), s))
+        st = pr.risk_stats(stock, bench)
+        self.assertAlmostEqual(st["beta"], 2.0, places=1)
+        self.assertEqual(st["low60"], min(c for _, c in stock[-60:]))
+        self.assertEqual(pr.risk_stats(stock[:30], bench), {})   # 기록이 짧으면 계산 안 함
+
+    def test_stress(self):
+        pos = [{"ticker": "A", "name": "가", "weight": 60.0, "value_krw": 600, "tone": "good"},
+               {"ticker": "B", "name": "나", "weight": 30.0, "value_krw": 300, "tone": "bad"},
+               {"ticker": "C", "name": "다", "weight": 10.0, "value_krw": 100, "tone": "good"}]
+        stats = {"A": {"beta": 1.0, "vol": 20, "low60": 90, "last": 100}, "B": {"beta": 2.0, "vol": 30, "low60": 50, "last": 100}}
+        r = pr.stress_test(pos, stats)
+        self.assertEqual([h["name"] for h in r["heavy"]], ["가", "나"])
+        # 베타 아는 비중 90%: (0.6*1 + 0.3*2) * -10 = -12 → 90% 기준으로 맞추면 -13.3%
+        self.assertEqual(r["est_drop_pct"], -13.3)
+        self.assertEqual(r["covered_weight"], 90.0)
+        self.assertEqual([x["cash_candidate"] for x in r["rows"]], [False, True, False])
+        self.assertEqual(r["rows"][1]["low60_pct"], -50.0)

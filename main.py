@@ -38,7 +38,7 @@ import time
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from news_ai_vibe import (get_news_titles, analyze_trends_with_ai, get_market_news, pick_today_stocks, select_themes, rank_themes,
-                          get_stock_news, summarize_stock_news, recommend_related_stocks)
+                          get_stock_news, summarize_stock_news, recommend_related_stocks, ai_error_reason)
 from contextlib import asynccontextmanager
 from chart_signals import SIGNAL_INFO
 from congress_trades import get_congress_trades
@@ -54,7 +54,8 @@ async def lifespan(_app):
     tasks = [asyncio.create_task(market_overview()), asyncio.create_task(congress_trades_api()),
              asyncio.create_task(famous_investors_api()), asyncio.create_task(screen_result_api("small-growth")),
              asyncio.create_task(flows_api()),   # 주식 카테고리 대상 종목 지표와 수급도 미리 계산
-             asyncio.create_task(rank_api()), asyncio.create_task(market_indices_api())]   # 첫 화면의 순위·지수도 미리
+             asyncio.create_task(rank_api()), asyncio.create_task(market_indices_api()),   # 첫 화면의 순위·지수도 미리
+             asyncio.create_task(_event_seed_loop())]   # 뉴스 유형별 반응 '전체 종목' 기록을 천천히 채움
     yield
     for task in tasks:
         task.cancel()
@@ -378,9 +379,12 @@ async def _market_part(key: str, func, ttl: int = TTL_MARKET):
             return detail_cache.set(("market", key), part, ttl)
         except Exception as e:
             print(f"⚠️ 시장 데이터 갱신 실패({key}): {e}")
+            # 새로고침으로 안 풀리는 원인(AI 키·하루 한도)과 우리 코드가 낸 안내(RuntimeError)는 그대로 화면에 보여줌
+            reason = ai_error_reason(e) or (str(e) if isinstance(e, RuntimeError) else None)
             last = _market_last_good.get(key)
-            return {**last, "stale": True} if last else {"data": None, "stale": True, "updated_at": None,
-                                                         "error": "시장 데이터를 불러오지 못했습니다."}
+            if last:
+                return {**last, "stale": True, **({"stale_reason": reason} if reason else {})}
+            return {"data": None, "stale": True, "updated_at": None, "error": reason or "시장 데이터를 불러오지 못했습니다."}
 
 
 @app.get("/api/market/overview")
@@ -496,6 +500,10 @@ async def build_today_picks() -> dict:
     fx = await usd_krw_rate()
     for p in picks:   # 화면의 가격대 필터용 (원화 기준 1주 가격)
         p["price_krw"] = to_krw(p.get("current_price"), p.get("market"), fx)
+    try:   # 성적표용 기록. 실패해도 추천은 그대로 보여줌
+        await asyncio.to_thread(_picklog.log_picks, time.strftime("%Y-%m-%d"), picks[:TODAY_MAX_PICKS])
+    except Exception as e:
+        print(f"⚠️ 추천 기록 저장 실패: {e}")
     return {
         "market_summary": ai.get("market_summary"),
         "news_count": len(articles),
@@ -541,7 +549,7 @@ async def today_picks(styles: str = ""):
     그 스타일을 **전부** 합격한 종목만 남김 (합격은 기준을 채웠다는 뜻이지 오른다는 보장이 아님)"""
     part = await _market_part("today_picks", build_today_picks, ttl=TTL_TODAY)
     data = part.get("data") or {}
-    tail = {"stale": part.get("stale"), **({"error": part["error"]} if part.get("error") else {})}
+    tail = {"stale": part.get("stale"), **{k: part[k] for k in ("error", "stale_reason") if part.get(k)}}
     ids = [x for x in dict.fromkeys(i.strip() for i in styles.split(",")) if x in _sh.STYLE_BY_ID]
     pool = data.get("pool") or data.get("picks") or []
     base = {k: v for k, v in data.items() if k != "pool"}
@@ -568,6 +576,39 @@ async def today_picks(styles: str = ""):
     return {**base, **tail, "picks": kept[:TODAY_MAX_PICKS],
             "style_gate": {"styles": names, "pool": len(pool), "passed": len(kept),
                            "near_miss": _sh.near_misses(rejected, "display_name")}}
+
+
+import pick_record as _picklog
+from stock_analysis import _yf_series, load_history
+
+TTL_PICK_RECORD = 6 * 3600   # 일봉 기준이라 하루 몇 번이면 충분
+
+
+def _build_pick_record() -> dict:
+    """저장된 AI 추천마다 5·20거래일 뒤 수익률을 같은 기간 코스피/S&P 500과 비교 (동기, 스레드에서 실행)"""
+    rows = _picklog.load_log()
+    bench = {mk: _yf_series(sym) for mk, (sym, _) in _picklog.BENCH.items() if any(r["market"] == mk for r in rows)}
+    series = {}
+    for t, name in {r["ticker"]: r["name"] for r in rows}.items():
+        try:
+            target = resolve_detail_target(t, name)
+            series[t] = load_history(target)[0] if target else []
+        except Exception as e:
+            print(f"⚠️ 추천 성적 시세 실패({t}): {e}")
+            series[t] = []
+    scored = [{**r, **{f"d{h}": v for h, v in _picklog.score_row(r, series[r["ticker"]], bench.get(r["market"], [])).items()}}
+              for r in rows if series.get(r["ticker"])]
+    by_h = [{h: s.get(f"d{h}") for h in _picklog.HORIZONS} for s in scored]
+    return {"since": rows[0]["date"] if rows else None, "total": len(rows), "summary": _picklog.summarize(by_h),
+            "bench": {mk: name for mk, (_, name) in _picklog.BENCH.items()},
+            "recent": list(reversed(scored))[:30], "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+@app.get("/api/today-picks/record")
+async def today_picks_record():
+    """AI 추천 성적표: 지금까지 기록된 추천이 시장보다 나았는지"""
+    part = await _market_part("pick_record", _build_pick_record, ttl=TTL_PICK_RECORD)
+    return {**(part.get("data") or {}), **{k: part[k] for k in ("error", "stale") if part.get(k)}}
 
 
 # ──────────────────────────────────────────────────────────────
@@ -1354,6 +1395,206 @@ async def styles_evaluate_api(tickers: str = "", styles: str = ""):
     return {"items": list(await asyncio.gather(*(one(t) for t in items))), "generated_at": time.strftime("%Y-%m-%d %H:%M")}
 
 
+from scorecard import scorecard as _scorecard
+from street import fetch_street
+
+TTL_STREET = 6 * 3600   # 컨센서스·일정은 하루에 몇 번만 바뀜
+
+
+@app.get("/api/stock/snapshot")
+async def stock_snapshot_api(ticker: str = ""):
+    """종목 한눈에 보기: 5개 축 점수(스타일 점검과 같은 지표 캐시) + 증권사 컨센서스 + 다가오는 일정. 각각 실패해도 나머지는 보여줌"""
+    t = ticker.strip().upper()
+    mk = market_of(t)
+    if mk is None:
+        return {"error": "티커를 확인해 주세요."}
+    try:
+        args = (t,) if mk == "KR" else (t, await usd_krw_rate())
+        m = await _cached(("style-metrics", t), TTL_STYLE_METRICS, _sh.kr_metrics if mk == "KR" else _sh.us_metrics, *args)
+    except Exception as e:
+        print(f"⚠️ 한눈에 보기 지표 실패({t}): {e}")
+        m = None
+    try:
+        street = await _cached(("street", t), TTL_STREET, fetch_street, t, mk, (m or {}).get("price"))
+    except Exception as e:
+        print(f"⚠️ 컨센서스 조회 실패({t}): {e}")
+        street = {"consensus": None, "reports": [], "events": []}
+    return {"ticker": t, "market": mk, "scores": _scorecard(m) if m else None, **street}
+
+
+# ──────────────────────────────────────────────────────────────
+# 뉴스 유형별 과거 반응 + 사자 vs 팔자 토론 + 투자 대가 관점 (event_study.py)
+# 숫자와 '언제 들어가는 게 과거에 나았나' 판정은 코드가, AI는 그 숫자로 토론과 관점 정리만
+# ──────────────────────────────────────────────────────────────
+import event_study as _ev
+from news_ai_vibe import get_stock_news as _stock_news
+
+TTL_EVENT_STUDY = 24 * 3600
+TTL_INSIGHT_AI = 6 * 3600
+EVENT_SEED_EVERY_DAYS = 7
+_event_locks = {}
+
+INSIGHT_SYSTEM = ("당신은 개인 투자자를 돕는 한국어 주식 리서치 팀입니다. 주어진 뉴스 제목·숫자·판정에 있는 내용만 쓰고, "
+                  "없는 사실이나 숫자를 지어내지 마세요. 미래 수익을 장담하지 말고 '과거 패턴상', '이 기준으로 보면'처럼 근거를 밝혀 말하세요. "
+                  "'언제 들어가는 게 나았나'는 반드시 코드 판정과 같은 방향으로 쓰세요. 유효한 JSON만 출력하세요.")
+
+
+async def _target_of(ticker: str):
+    key = ("target", ticker, "")
+    t = detail_cache.get(key)
+    if t is None:
+        t = await asyncio.to_thread(resolve_detail_target, ticker, "")
+        if t:
+            detail_cache.set(key, t, TTL_TARGET)
+    return t
+
+
+async def _event_study(target: dict) -> dict:
+    """이 종목 지난 18개월 뉴스를 유형별로 나눠 뉴스 뒤 0~20거래일 흐름을 계산하고, 전체 종목 기록(event_log.json)에도 저장"""
+    key = ("event-study", target["code"])
+    hit = detail_cache.get(key)
+    if hit is not None:
+        return hit
+    async with _event_locks.setdefault(target["code"], asyncio.Lock()):
+        hit = detail_cache.get(key)
+        if hit is not None:
+            return hit
+        series, _ = await asyncio.to_thread(load_history, target)
+        if len(series) < 80:
+            raise RuntimeError("주가 기록이 부족해요.")
+        events = await _ev.collect_events(target["ko_name"], series)
+        bases = _ev.type_baselines(series, events, _ev.window_start())
+        await asyncio.to_thread(_ev.save_stock, target["code"], events, bases)
+        return detail_cache.set(key, {"events": events, "bases": bases}, TTL_EVENT_STUDY)
+
+
+async def _event_seed_loop():
+    """'전체 종목' 통계를 채우려고 대표 종목을 천천히 하나씩 분석 (구글 뉴스를 몰아서 두드리지 않게 20초 간격, 7일마다 갱신)"""
+    await asyncio.sleep(120)
+    while True:
+        log = await asyncio.to_thread(_ev.load_log)
+        cutoff = (_dt.date.today() - _dt.timedelta(days=EVENT_SEED_EVERY_DAYS)).isoformat()
+        for t in _ev.SEED_TICKERS:
+            try:
+                target = await _target_of(t)
+                if not target or log.get(target["code"], {}).get("updated", "") >= cutoff:
+                    continue
+                await _event_study(target)
+            except Exception as e:
+                print(f"⚠️ 뉴스 반응 기록 실패({t}): {e}")
+            await asyncio.sleep(20)
+        await asyncio.sleep(24 * 3600)
+
+
+def _fmt_stat(s: dict) -> str:
+    if not s or not s.get("count"):
+        return "기록 없음"
+    return (f"{s['count']}번, 당일 {s['d0']:+.1f}%, 5일 {s['d5']:+.1f}%, 20일 {s['d20']:+.1f}% (평소 20일 {s['baseline20']:+.1f}%), "
+            f"20일 뒤 전날보다 높았던 경우 {s['count']}번 중 {round(s['up_ratio'] * s['count'] / 100)}번 / 판정: {s['timing']['text']}")
+
+
+def _insight_prompt(name, recent, focus, mine, pooled, legends, scores) -> str:
+    news = "\n".join(f"- [{r['label']}] {r['title']} ({r['date']})" for r in recent[:8]) or "- (최근 30일 유형이 잡힌 뉴스 없음)"
+    stats = "\n".join(f"- {_ev.LABEL[k]}: 이 종목 {_fmt_stat(mine.get(k))} | 전체 종목 {_fmt_stat(pooled.get(k))}" for k in focus) or "- (없음)"
+    leg = "\n".join(f"- {l['id']} {l['name']}: {l['label']} (기준 {l['passed']}/{l['counted']} 통과"
+                    + (f", 미달: {', '.join(l['failed'][:3])}" if l["failed"] else "") + ")" for l in legends) or "- (켜 둔 투자 대가 없음)"
+    sc = ", ".join(f"{s['label']} {s['score']}/5" for s in scores if s.get("score") is not None) if scores else "정보 없음"
+    return f"""종목: {name}
+
+최근 30일 뉴스 (유형별):
+{news}
+
+뉴스 유형별 과거 반응 (전날 종가 대비, 코드 계산):
+{stats}
+
+재무 점수 (5점 만점): {sc}
+
+투자 대가 기준 점검 결과 (코드 계산):
+{leg}
+
+요청:
+- bull: 사자는 쪽 근거 3개, bear: 팔자는 쪽 근거 3개. 각 근거는 위 자료에서만, 60자 이내. 서로 반박하듯 쓸 것.
+- judge: 토론 판정. side는 "bull"|"bear"|"even", reason은 어느 쪽 근거가 더 탄탄했는지 80자 이내.
+- timing: 최근 뉴스 유형의 과거 반응 판정을 바탕으로 '언제쯤 들어가는 게 과거 패턴상 나았는지' 두 문장. 판정이 '패턴을 말하기 어려움·뚜렷하지 않음'이면 그렇다고 솔직히 쓸 것.
+- legends: 위 투자 대가마다 id와, 그 사람 기준으로 이 종목과 지금 뉴스·시점을 어떻게 볼지 한 문장(70자 이내).
+
+반환 형식:
+{{"bull": ["..."], "bear": ["..."], "judge": {{"side": "even", "reason": "..."}}, "timing": "...", "legends": [{{"id": "buffett", "view": "..."}}]}}"""
+
+
+def _clean_insight(data, legend_ids) -> dict:
+    data = data if isinstance(data, dict) else {}
+    s = lambda v, n: str(v).strip()[:n] if isinstance(v, str) and v.strip() else None
+    judge = data.get("judge") if isinstance(data.get("judge"), dict) else {}
+    return {
+        "bull": [x for x in (s(v, 120) for v in (data.get("bull") or [])[:3]) if x],
+        "bear": [x for x in (s(v, 120) for v in (data.get("bear") or [])[:3]) if x],
+        "judge": {"side": judge.get("side") if judge.get("side") in ("bull", "bear", "even") else "even", "reason": s(judge.get("reason"), 160)},
+        "timing": s(data.get("timing"), 300),
+        "legends": [{"id": l["id"], "view": s(l.get("view"), 140)} for l in (data.get("legends") or [])
+                    if isinstance(l, dict) and l.get("id") in legend_ids and s(l.get("view"), 140)],
+    }
+
+
+@app.get("/api/stock/insight")
+async def stock_insight_api(ticker: str = "", styles: str = ""):
+    """뉴스 유형별 과거 반응(이 종목·전체 종목) + 지금 뉴스 + 사자 vs 팔자 토론 + 켜 둔 투자 대가 관점. 참고용, 투자 자문 아님"""
+    t = ticker.strip().upper()
+    target = await _target_of(t) if t else None
+    if not target:
+        return {"error": "종목을 찾을 수 없습니다."}
+    try:
+        study = await _event_study(target)
+    except Exception as e:
+        print(f"⚠️ 뉴스 반응 분석 실패({t}): {e}")
+        return {"error": "뉴스 반응 기록을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."}
+    mine = _ev.summarize_by_type(study["events"], study["bases"])
+    pooled = _ev.pooled_summary(await asyncio.to_thread(_ev.load_log))
+
+    try:
+        news = await _stock_news(target["ko_name"], target["code"], count=12)
+    except Exception:
+        news = []
+    since = (_dt.date.today() - _dt.timedelta(days=30)).isoformat()
+    recent = [{"title": a["title"], "url": a.get("url"), "date": a["published_at"][:10], "type": k, "label": _ev.LABEL[k]}
+              for a in news if a.get("published_at", "") >= since and (k := _ev.classify_event(a["title"]))]
+    focus = list(dict.fromkeys([r["type"] for r in recent] + sorted(mine, key=lambda k: -mine[k]["count"])))[:4]
+
+    ids = [s for s in dict.fromkeys(x.strip() for x in styles.split(",")) if s in _sh.STYLE_BY_ID]
+    mk = market_of(t)
+    legends, scores = [], None
+    try:
+        args = (t,) if mk == "KR" else (t, await usd_krw_rate())
+        m = await _cached(("style-metrics", t), TTL_STYLE_METRICS, _sh.kr_metrics if mk == "KR" else _sh.us_metrics, *args)
+        legends, scores = _sh.evaluate_many(ids, m), _scorecard(m)
+    except Exception as e:
+        print(f"⚠️ 투자 대가 점검 실패({t}): {e}")
+
+    prompt = _insight_prompt(target["display_name"], recent, focus, mine, pooled["types"], legends, scores)
+    ai_key = ("insight-ai", prompt)
+    ai, ai_error = detail_cache.get(ai_key), None
+    if ai is None:
+        try:
+            raw = parse_json_text(await call_groq(INSIGHT_SYSTEM, prompt, max_tokens=1500, temperature=0.3, json_mode=True))
+            ai = detail_cache.set(ai_key, _clean_insight(raw, {l["id"] for l in legends}), TTL_INSIGHT_AI)
+        except Exception as e:
+            print(f"⚠️ 토론 AI 실패({t}): {e}")
+            ai_error = ai_error_reason(e) or "AI가 지금 답하지 못했어요. 숫자 기록은 그대로 볼 수 있어요."
+    names = {l["id"]: l["name"] for l in legends}
+    if ai:
+        ai = {**ai, "legends": [{**l, "name": names[l["id"]]} for l in ai["legends"]]}
+    return {
+        "ticker": t, "name": target["display_name"],
+        "recent": recent[:8],
+        "types": [{"id": k, "label": _ev.LABEL[k], "mine": mine.get(k) or {"count": 0}, "pooled": pooled["types"].get(k) or {"count": 0}}
+                  for k in focus],
+        "pooled_stocks": pooled["stocks"],
+        "legends": [{"id": l["id"], "name": l["name"], "label": l["label"], "verdict": l["verdict"]} for l in legends],
+        "ai": ai, "ai_error": ai_error,
+        "generated_at": time.strftime("%Y-%m-%d %H:%M"),
+    }
+
+
 # ──────────────────────────────────────────────────────────────
 # 검색창 자동완성: 글자를 치면 국내·미국 종목 후보 (stock_search.py)
 # ──────────────────────────────────────────────────────────────
@@ -1636,6 +1877,39 @@ async def portfolio_review():
     """내 종목 점검: 합산 숫자, 살펴볼 점, 종목별 의견. AI 없이 계산 (참고용이며 투자 자문이 아님)"""
     data = await _review_data()
     return {**data, "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+TTL_RISK_STATS = 6 * 3600
+_BENCH_SYMBOL = {"KR": "^KS11", "US": "^GSPC"}
+
+
+def _risk_stats_sync(ticker: str) -> dict:
+    target = resolve_detail_target(ticker, "")
+    if not target:
+        return {}
+    series = load_history(target)[0]
+    bench = _yf_series(_BENCH_SYMBOL.get(target["market"], "^GSPC"))
+    return _pr.risk_stats(series, bench) if series and bench else {}
+
+
+@app.get("/api/portfolio/stress")
+async def portfolio_stress():
+    """리스크팀 점검: 비중 15% 넘는 종목, 시장 -10%일 때 예상 손실(베타), 종목별 최근 60일 최저가, 흔들림 큰 종목. 참고용, 주문 아님"""
+    data = await _review_data()
+    if data["empty"]:
+        return {"empty": True}
+    sem = asyncio.Semaphore(4)
+
+    async def one(t):
+        async with sem:
+            try:
+                return t, await _cached(("risk-stats", t), TTL_RISK_STATS, _risk_stats_sync, t)
+            except Exception as e:
+                print(f"⚠️ 리스크 지표 실패({t}): {e}")
+                return t, {}
+
+    stats = dict(await asyncio.gather(*(one(p["ticker"]) for p in data["positions"])))
+    return {"empty": False, **_pr.stress_test(data["positions"], stats), "generated_at": time.strftime("%Y-%m-%d %H:%M")}
 
 
 @app.get("/api/portfolio/review/summary")

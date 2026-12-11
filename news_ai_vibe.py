@@ -197,12 +197,47 @@ async def call_groq(system: str, user: str, max_tokens: int = 2048, temperature:
                         print(f"⏳ Groq 분당 한도 → {wait:.1f}초 뒤 재시도")
                         await asyncio.sleep(wait + 0.5)
                         continue
+                    # JSON 모드 검사에 걸리면 Groq가 답을 버리고 400을 줌. 버린 답(failed_generation)이 멀쩡하면 그대로 쓰고,
+                    # 아니면 JSON 모드를 끄고 한 번 더 (받은 글은 parse_json_text가 처리)
+                    if resp.status == 400 and "json_validate_failed" in body:
+                        recovered = _recover_failed_json(body)
+                        if recovered is not None:
+                            print("🩹 Groq JSON 검사 실패 → 버려진 답을 그대로 사용")
+                            return recovered
+                        if attempt == 0:
+                            print("🩹 Groq JSON 검사 실패 → JSON 모드 없이 재시도")
+                            payload.pop("response_format", None)
+                            continue
                     raise Exception(f"Groq API 서버 응답 에러 (코드: {resp.status}): {body}")
     except asyncio.TimeoutError:
         raise Exception("Groq API 서버 타임아웃")
 
 
 GROQ_RETRY_MAX_WAIT = 60   # 분당 한도는 길어야 1분이면 풀림
+
+
+def _recover_failed_json(body: str):
+    """Groq 400 json_validate_failed 응답에서 failed_generation을 꺼내, 올바른 JSON이면 그 글을 돌려줌. 아니면 None"""
+    try:
+        gen = json.loads(body)["error"]["failed_generation"]
+        json.loads(gen)
+        return gen.strip()
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def ai_error_reason(e) -> str | None:
+    """AI 호출 실패를 화면에 보여줄 이유로 바꿈. 새로고침으로 안 풀리는 원인(키·하루 한도)을 구분. AI 오류가 아니면 None"""
+    s = str(e)
+    if "코드: 401" in s or "invalid_api_key" in s or "GROQ_API_KEY" in s:
+        return "AI 키(GROQ_API_KEY)가 잘못됐거나 만료됐어요. .env의 키를 새로 발급한 키로 바꿔 주세요."
+    if "(TPD)" in s or "tokens per day" in s:
+        return "AI 무료 사용량(하루 한도)을 다 썼어요. 한도가 풀리면(보통 다음 날) 다시 만들어져요."
+    if "코드: 429" in s:
+        return "AI 요청이 잠깐 몰렸어요. 1~2분 뒤 새로고침해 주세요."
+    if "Groq" in s:
+        return "AI 서버가 응답하지 않았어요. 잠시 후 새로고침해 주세요."
+    return None
 
 
 def _retry_after_seconds(body: str):

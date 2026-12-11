@@ -27,15 +27,23 @@ const SIMPLE_IDS = ['market', 'kis', 'watchlist', 'news', 'settings'];
 // 폰 하단 탭: 가장 자주 쓰는 네 곳 + '전체'(나머지 메뉴)
 const TAB_IDS = ['market', 'kis', 'watchlist', 'news'];
 
+// 컴퓨터 메뉴 줄이 너무 길어서(10개) 덜 자주 쓰는 곳은 '더보기'로 (폰 전체 메뉴는 그대로)
+const DESKTOP_MORE_DESC = {
+  education: 'AI가 풀어 주는 주식 기초 수업',
+  calendar: '증시 휴장일과 주요 일정',
+  settings: '테마 · 상승·하락 색 · 간편 화면',
+};
+
 /** 주요 메뉴 줄 (컴퓨터·태블릿): 글자 중심, 지금 보는 곳은 진하게 */
 export function MainNav({ view, onChange, alertBadge }) {
   const { simple } = useSettings();
-  const navItems = simple ? NAV_ITEMS.filter((n) => SIMPLE_IDS.includes(n.id)) : NAV_ITEMS;
+  const navItems = simple ? NAV_ITEMS.filter((n) => SIMPLE_IDS.includes(n.id)) : NAV_ITEMS.filter((n) => !DESKTOP_MORE_DESC[n.id]);
+  const moreItems = [...NAV_ITEMS.filter((n) => DESKTOP_MORE_DESC[n.id]).map((n) => ({ ...n, desc: DESKTOP_MORE_DESC[n.id] })), ...MORE_ITEMS];
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ left: 0, top: 0 });
   const moreRef = useRef(null);
   const moreBtnRef = useRef(null);
-  const moreActive = MORE_ITEMS.some((m) => m.id === view);
+  const moreActive = !simple && moreItems.some((m) => m.id === view);
 
   useEffect(() => {
     if (!moreOpen) return undefined;
@@ -85,7 +93,7 @@ export function MainNav({ view, onChange, alertBadge }) {
         </button>
         {moreOpen && (
           <ul role="menu" style={{ left: menuPos.left, top: menuPos.top }} className="fixed z-[60] w-80 rounded-2xl bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,0.5)] ring-1 ring-slate-200">
-            {MORE_ITEMS.map((m) => (
+            {moreItems.map((m) => (
               <li key={m.id} role="none">
                 <button
                   type="button"

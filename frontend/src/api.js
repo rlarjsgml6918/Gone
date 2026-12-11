@@ -41,6 +41,21 @@ export function fetchTodayPicks(styles, signal) {
   return getJson('/api/today-picks', { styles: (styles || []).join(',') }, signal);
 }
 
+/** 종목 한눈에 보기: 5개 축 점수 + 증권사 컨센서스 + 다가오는 일정 */
+export function fetchStockSnapshot(ticker, signal) {
+  return getJson('/api/stock/snapshot', { ticker }, signal);
+}
+
+/** 뉴스 유형별 과거 반응 + 사자 vs 팔자 토론 + 켜 둔 투자 대가 관점 */
+export function fetchStockInsight(ticker, styles, signal) {
+  return getJson('/api/stock/insight', { ticker, styles: styles.join(',') }, signal);
+}
+
+/** AI 추천 성적표: 기록된 추천의 5·20거래일 뒤 수익률과 시장 대비 초과 수익 */
+export function fetchPickRecord(signal) {
+  return getJson('/api/today-picks/record', {}, signal);
+}
+
 /** 유명 투자자 13명의 최신 13F 보유 종목과 분기 변화 */
 export function fetchFamousInvestors(signal) {
   return getJson('/api/market/investors', {}, signal);
@@ -166,6 +181,11 @@ export function fetchKisStatus(signal) {
 /** 내 종목 점검: 실계좌 + 직접 입력 종목을 합친 숫자·살펴볼 점·종목별 의견 (AI 없이 계산) */
 export function fetchPortfolioReview(signal) {
   return getJson('/api/portfolio/review', {}, signal);
+}
+
+/** 리스크 점검: 비중 큰 종목, 시장 -10%일 때 예상 손실(베타), 최근 60일 최저가, 흔들림 큰 종목 */
+export function fetchPortfolioStress(signal) {
+  return getJson('/api/portfolio/stress', {}, signal);
 }
 
 /** 내 종목 점검의 AI 요약 (한도에 걸리면 계산 결과를 정리한 글로 대신 오고 ai:false) */

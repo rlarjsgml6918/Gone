@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { fetchStockAnalysis } from '../../api';
+import { fetchStockAnalysis, fetchStockInsight } from '../../api';
 import { formatPrice } from '../../utils/format';
+import { useEnabledStyles } from '../../utils/watchlist';
+import { InsightDebate, InsightRecent, InsightTypes } from './StockInsight';
 
 const pct = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
 const md = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '');
@@ -33,7 +35,11 @@ function StatBox({ label, s }) {
   );
 }
 
-function Result({ d, market }) {
+function InsightLoading() {
+  return <div role="status" className="h-20 animate-pulse rounded-lg bg-slate-100"><span className="sr-only">뉴스 유형별 기록을 모으는 중</span></div>;
+}
+
+function Result({ d, market, ins }) {
   const nt = d.news_track;
   const pr = d.price_range;
   const signals = Object.values(d.signal_track?.signals || {}).sort((a, b) => b.count - a.count);
@@ -73,7 +79,10 @@ function Result({ d, market }) {
         )}
       </Section>
 
-      <Section title="② 호재 뉴스 성적표 — '오를 거다' 기사 뒤 20거래일 동안 실제로 올랐나?">
+      <Section title="② 이런 뉴스 뒤 주가는 보통">
+        {ins.status === 'done' ? <InsightTypes d={ins.data} /> : ins.status === 'error' ? (
+          <>
+            <p className="mb-2 text-xs text-slate-500">뉴스 유형별 기록을 못 만들어서 호재 기사 성적표만 보여 드려요. ({ins.error})</p>
         <div className="grid grid-cols-2 gap-2">
           <StatBox label={`호재 기사 뒤 (지난 1년 ${nt.headline_count}건 기사)`} s={nt.stats} />
           <StatBox label="아무 날이나 샀을 때 (비교 기준)" s={nt.baseline} />
@@ -94,13 +103,17 @@ function Result({ d, market }) {
             </ul>
           </div>
         )}
+          </>
+        ) : <InsightLoading />}
       </Section>
+
 
       <Section title="③ 지금 뉴스">
         <p className="text-xs text-slate-500 mb-1">
           최근 기사 중 호재 표현 {d.current_news.positive}건 · 악재 표현 {d.current_news.negative}건
         </p>
         <p className="text-sm text-slate-800 leading-relaxed">{d.current_view || '최근 뉴스를 해석하지 못했어요.'}</p>
+        {ins.status === 'done' && <InsightRecent d={ins.data} />}
       </Section>
 
       {pr && (
@@ -148,27 +161,42 @@ function Result({ d, market }) {
         </Section>
       )}
 
+      <Section title="⑤ 언제 들어갈까 · 사자 vs 팔자 토론">
+        {ins.status === 'done' ? <InsightDebate d={ins.data} /> : ins.status === 'error'
+          ? <p className="text-sm text-slate-600">토론을 만들지 못했어요. {ins.error}</p> : <InsightLoading />}
+      </Section>
+
       <p className="text-[11px] text-slate-500 leading-relaxed">
         과거에 실제로 어땠는지 보여주는 성적표일 뿐, 앞으로도 그럴 거라는 예측이나 매수 추천이 아니에요.
-        뉴스는 기사 제목만 분석했고, 판정은 AI가 아니라 계산으로 정했어요. 데이터 {d.data_from} ~ {d.data_to} · {d.generated_at} 분석
+        뉴스는 기사 제목만 분석했고, 판정은 AI가 아니라 계산으로 정했어요. 토론과 투자 대가 관점은 AI가 그 숫자로 정리했어요. 데이터 {d.data_from} ~ {d.data_to} · {d.generated_at} 분석
       </p>
     </div>
   );
 }
 
 /** 종목 상세 화면의 'AI 종합 분석' (버튼을 눌렀을 때만 분석) */
-export function StockAnalysis({ stock, market }) {
+export function StockAnalysis({ stock, market, ticker }) {
+  const styles = useEnabledStyles();
   const [state, setState] = useState({ status: 'idle', data: null, error: null });
+  const [ins, setIns] = useState({ status: 'idle', data: null, error: null });
   const ctrl = useRef(null);
   useEffect(() => () => ctrl.current?.abort(), []);
 
+  // 종합 분석과 뉴스 유형별 반응·토론을 동시에 요청. 한쪽이 실패해도 다른 쪽은 보여줌
   const run = () => {
     ctrl.current?.abort();
     ctrl.current = new AbortController();
+    const { signal } = ctrl.current;
     setState({ status: 'loading', data: null, error: null });
-    fetchStockAnalysis(stock, ctrl.current.signal)
+    setIns(ticker ? { status: 'loading', data: null, error: null } : { status: 'error', data: null, error: '종목 코드를 확인하지 못했어요.' });
+    fetchStockAnalysis(stock, signal)
       .then((data) => setState({ status: 'done', data, error: null }))
       .catch((e) => e.name !== 'AbortError' && setState({ status: 'error', data: null, error: e.message }));
+    if (ticker) {
+      fetchStockInsight(ticker, styles, signal)
+        .then((data) => setIns({ status: 'done', data, error: null }))
+        .catch((e) => e.name !== 'AbortError' && setIns({ status: 'error', data: null, error: e.message }));
+    }
   };
 
   return (
@@ -177,13 +205,13 @@ export function StockAnalysis({ stock, market }) {
       {state.status === 'idle' && (
         <>
           <p className="mt-1 text-sm text-slate-600">
-            최근 1년 급등·급락 이유, '오를 거다' 기사가 실제로 맞았는지, 지금 뉴스, 예상 가격 범위를 한 번에 분석해요.
+            급등·급락 이유, 계약·실적·자사주 같은 뉴스 뒤 주가가 보통 어땠는지, 지금 뉴스, 예상 가격 범위, 언제 들어가는 게 과거에 나았는지와 사자·팔자 토론까지 한 번에 분석해요.
           </p>
           <button type="button" onClick={run}
                   className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer">
             AI 종합 분석 보기
           </button>
-          <p className="mt-1 text-[11px] text-slate-500">처음에는 10~30초 걸려요. 결과는 하루 동안 저장돼요.</p>
+          <p className="mt-1 text-[11px] text-slate-500">처음에는 30초쯤 걸려요. 결과는 하루 동안 저장돼요.</p>
         </>
       )}
       {state.status === 'loading' && (
@@ -200,7 +228,7 @@ export function StockAnalysis({ stock, market }) {
           <button type="button" onClick={run} className="ml-2 font-semibold text-violet-300 hover:underline cursor-pointer">다시 시도</button>
         </div>
       )}
-      {state.status === 'done' && state.data && <div className="mt-3"><Result d={state.data} market={market} /></div>}
+      {state.status === 'done' && state.data && <div className="mt-3"><Result d={state.data} market={market} ins={ins} /></div>}
     </section>
   );
 }
