@@ -91,6 +91,10 @@ def resolve_stock(name: str):
     base = re.sub(r'\([^)]*\)|\[[^\]]*\]', '', name).strip()
     inner = ",".join(a or b for a, b in re.findall(r'\(([^)]*)\)|\[([^\]]*)\]', name))
     parts = [p.strip() for p in re.split(r'[,/]', inner) if p.strip()]
+    # AI가 괄호 없이 "Ford Motor Company, F"처럼 줄 때가 있어 → 괄호 형식과 똑같이 처리
+    if not parts and "," in base:
+        parts = [p.strip() for p in base.split(",") if p.strip()]
+        base = parts[0]
 
     # 1. 미리 아는 해외 종목 (영문/한글 이름)
     for cand in [base] + parts:
